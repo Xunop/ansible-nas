@@ -1,0 +1,29 @@
+#cloud-config
+users:
+  - name: root
+    ssh_authorized_keys:
+      - "{{ user_ssh_key }}"
+
+  - name: vagrant
+    primary_group: vagrant
+    groups: [wheel]
+    home: /home/vagrant
+    shell: /bin/bash
+    # Sets the password for the user. 'vagrant' is the plaintext password.
+    # cloud-init will automatically hash it using the system's default method.
+    passwd: "vagrant"
+    # Lock the password so the user is not forced to change it on first login.
+    lock_passwd: false
+    # Provide sudo access WITHOUT requiring a password.
+    # This is the standard behavior for Vagrant boxes.
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    # Inject the same SSH public key for passwordless SSH login.
+    ssh_authorized_keys:
+      - "{{ user_ssh_key }}"
+
+runcmd:
+  # Ensure the SSH service is enabled to start on boot in the final installed system.
+  # This command might be more relevant for the installed system rather than the Live ISO,
+  # but it doesn't hurt to have it here as a reference.
+  # For the Live ISO, sshd is usually started by default.
+  - [ systemctl, enable, sshd.service ]

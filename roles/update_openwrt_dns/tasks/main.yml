@@ -1,0 +1,41 @@
+---
+- name: Set user UID and GID as global facts for other roles
+  ansible.builtin.set_fact:
+    services: "{{ hostvars['nas-server']['services'] }}"
+    nas_lan_ip: "{{ hostvars['nas-server']['nas_lan_ip'] }}"
+    base_domain: "{{ hostvars['nas-server']['base_domain'] }}"
+    cacheable: true # Used in the other plays
+
+- name: Ensure dnsmasq.d directory exists
+  ansible.builtin.file:
+    path: /etc/dnsmasq.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Generate dnsmasq config file from enabled services
+  ansible.builtin.template:
+    src: ansible-hosts.conf.j2
+    dest: /etc/dnsmasq.d/ansible-hosts.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart dnsmasq
+
+- name: Check current dnsmasq confdir value
+  ansible.builtin.command: uci get dhcp.@dnsmasq[0].confdir
+  register: dnsmasq_confdir_current
+  changed_when: false
+  # Don't fail the play if the option doesn't exist yet
+  failed_when: false
+
+- name: Ensure dnsmasq is configured to load files from dnsmasq.d
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - "uci set dhcp.@dnsmasq[0].confdir='/etc/dnsmasq.d/'"
+    - "uci commit dhcp"
+  # Only run these commands if the current value is not the one we want
+  when: dnsmasq_confdir_current.stdout != '/etc/dnsmasq.d/'
+  changed_when: true
+  notify: Restart dnsmasq

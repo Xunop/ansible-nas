@@ -1,0 +1,11 @@
+---
+# Filesystem choice: "btrfs" or "ext4"
+root_fs: "ext4"
+# Volume label for the root partition
+root_label: "arch_root"
+
+# Mount point for the root filesystem
+mount_point: "/mnt"
+boot_partition_size: "1025MiB"
+# Subdirectory for the EFI partition within the root mount point
+efi_subdir: "efi"

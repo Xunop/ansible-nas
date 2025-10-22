@@ -1,0 +1,18 @@
+---
+ssh_public_key: "{{ lookup('file', '~/.ssh/id_ed25519.pub') }}"
+arch_iso_url: "https://mirrors.ustc.edu.cn/archlinux/iso/latest/archlinux-2025.08.01-x86_64.iso"
+build_dir: "/tmp/arch-iso-build-{{ 1000000 | random }}"
+iso_cache_dir: "/tmp/ansible-iso-cache"
+output_iso_name: "archlinux-nas-installer.iso"
+output_iso_path: "{{ (playbook_dir | dirname) }}/build/{{ output_iso_name }}"
+
+# Wi-Fi auto-connection settings
+enable_wifi_autoconnect: false
+wifi_ssid: ""
+wifi_psk: ""
+
+# Offline support
+enable_offline_install: false
+local_repo_path: "{{ (playbook_dir | dirname) }}/arch-repo"
+iso_repo_path_in_iso: "/root/repo"
+offline_packages: "{{ base_packages }}"

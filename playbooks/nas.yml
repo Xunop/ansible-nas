@@ -1,0 +1,176 @@
+---
+- name: Gather facts
+  import_playbook: facts.yml
+
+- name: "Install Arch Linux from Scratch"
+  hosts: installer # Only running in installer server
+  become: false # Is already root in live iso environment
+  tags:
+    - install
+  roles:
+    - arch_install_01_disk
+    - arch_install_02_pacstrap
+    - arch_install_03_system_config
+    - arch_install_04_bootloader
+    - arch_install_05_user_setup
+
+- name: "Reboot the machine"
+  hosts: installer
+  become: true
+  tags:
+    - install
+  tasks:
+    - name: "Rebooting to boot into the new Arch Linux system"
+      ansible.builtin.reboot:
+        msg: "Reboot initiated by Ansible. The system will boot into the newly installed Arch Linux."
+        reboot_timeout: 3600
+
+- name: "Apply common configuration to Linux systems"
+  hosts: linux
+  become: true
+  tags:
+    - post_install
+    - common_config
+  roles:
+    - linux_add_repo
+    - linux_package_manager
+    - linux_ntp
+    - linux_sshd_configure
+    - role: linux_dotfile
+      when: apply_dotfile
+  # pre_tasks:
+  #   - name: "Wait for the server to come back online after reboot"
+  #     ansible.builtin.wait_for_connection:
+  #       delay: 30
+  #       timeout: 600
+  #       sleep: 15
+
+- name: "Apply NAS-specific configuration"
+  hosts: nas
+  become: true
+  tags:
+    - post_install
+    - nas_config
+  roles:
+    - nas_services # setup service(docker/podman and others)
+    - nas_storage  # setup disks, filesystem
+  # pre_tasks:
+  #   - name: "Wait for the server to come back online after reboot"
+  #     ansible.builtin.wait_for_connection:
+  #       delay: 30
+  #       timeout: 600
+  #       sleep: 15
+
+- name: "Set up Sanoid to manager snapshots"
+  hosts: nas
+  become: true
+  tags:
+    - post_install
+    - sanoid
+  roles:
+    - sanoid
+
+#### SOFTWARE ####
+- name: "Deploy Samba Server"
+  hosts: nas
+  become: true
+  tags:
+    - services
+    - samba
+  # pre_tasks:
+  #   - name: Get information about the force_user for samba
+  #     ansible.builtin.getent:
+  #       database: passwd
+  #       key: "{{ zfs_dataset_owner }}"
+  #     register: force_user_details
+  #   - name: "Update samba server config with dynamic UID/GID"
+  #     ansible.builtin.set_fact:
+  #       samba_server_config: "{{ samba_server_config | combine(samba_overrides, recursive=True) }}"
+  #     vars:
+  #       samba_overrides:
+  #         force_user_name: "{{ zfs_dataset_owner }}"
+  #         force_user_uid: "{{ force_user_details.ansible_facts.getent_passwd[zfs_dataset_owner][1] }}"
+  #         force_user_gid: "{{ force_user_details.ansible_facts.getent_passwd[zfs_dataset_owner][2] }}"
+  # tasks:
+  #   - name: DEBUG
+  #     debug:
+  #       msg: "{{ samba_server_config }}"
+  roles:
+    - samba_server
+
+### NEED TO BUILD DOCKER IMGE ###
+- name: "Deploy NFS Server"
+  hosts: nas
+  become: true
+  tags:
+    - services
+    - nfs
+  # pre_tasks:
+  #   - name: Get UID/GID for NFS user mapping
+  #     ansible.builtin.getent:
+  #       database: passwd
+  #       key: "{{ zfs_dataset_owner }}"
+  #     register: nfs_owner_details
+  #   - name: "Update NFS server config with dynamic UID/GID"
+  #     ansible.builtin.set_fact:
+  #       nfs_server_config: "{{ nfs_server_config | combine(nfs_overrides, recursive=True) }}"
+  #     vars:
+  #       nfs_overrides:
+  #         default_options:
+  #           user_mapping:
+  #             anonuid: "{{ nfs_owner_details.ansible_facts.getent_passwd[zfs_dataset_owner][1] }}"
+  #             anongid: "{{ nfs_owner_details.ansible_facts.getent_passwd[zfs_dataset_owner][1] }}"
+  # tasks:
+  #   - name: DEBUG
+  #     debug:
+  #       msg: "{{ nfs_server_config }}"
+  roles:
+    - nfs_server
+
+
+- name: Service Pre Check
+  hosts: nas
+  become: true
+  tags:
+    - services
+  roles:
+    - service_precheck
+
+- name: Deploy enabled services
+  hosts: nas
+  # become: true
+  tasks:
+    - name: Include and run service roles dynamically
+      ansible.builtin.include_role:
+        name: "{{ item.key }}" # Dynamically sets the role name to include
+
+      loop: "{{ services | dict2items }}"
+      when: "'services' in ansible_run_tags or item.key in ansible_run_tags"
+      # We don't skip the disable service, we will stop it if this service is running
+      # when: item.value.enabled | default(false)
+  tags:
+    - services
+    - traefik
+    - openlist
+    - jellyfin
+    - dashy
+    - immich
+    - eoasis
+
+- name: Setup Backup
+  hosts: nas
+  become: true
+  tags:
+    - backup
+    - restic
+  roles:
+    - restic
+
+# - name: Update DNS in OpenWrt
+#   hosts: openwrt
+#   become: true
+#   tags:
+#     - services
+#     - dns
+#   roles:
+#     - role: update_openwrt_dns

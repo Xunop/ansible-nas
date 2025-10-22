@@ -1,0 +1,54 @@
+# Variable used for linux servers(include NAS)
+
+# Created in installer
+ansible_user: nas
+ansible_become: true
+ansible_python_interpreter: "/usr/bin/python3"
+
+# A list of countries to use for generating the mirrorlist with reflector.
+# Choose countries geographically close to you for best performance.
+# See `reflector --list-countries` for a full list.
+mirror_countries: "CN"
+skip_reflector: false
+# If `reflector` run failed, it will fallback to this mirror, it only run when `skip_reflector` is false
+pacman_fallback_mirror: https://mirrors.ustc.edu.cn/archlinux
+
+common_packages:
+  - base-devel        # Essential tools for building packages (e.g., make, gcc)
+  - man-db            # For viewing man pages
+  - man-pages         # The man pages themselves
+  - texinfo           # For viewing info pages
+  - base
+  - git
+  - htop
+  - zsh
+  - curl
+  - wget
+  - networkmanager
+  - openssh
+  - ntp
+  - sudo
+  - vim
+  - neovim
+  - tmux
+  - jq
+  - chezmoi           # Dotfile manager
+  - lsd               # Modern ls with icons and colors
+  - fzf
+  - fd
+  - smartmontools
+  - lm_sensors
+
+# System configuration
+timezone: "Asia/Shanghai"
+
+apply_dotfile: true
+# Dotfiles repository
+chezmoi_repo_url: "https://github.com/Xunop/dotfile/"
+
+repositories_to_add:
+  - name: archlinuxcn
+    servers:
+      - "https://repo.archlinuxcn.org/$arch"
+    siglevel: Optional
+    keyring_package: "archlinuxcn-keyring"

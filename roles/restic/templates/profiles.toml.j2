@@ -1,0 +1,61 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
+# This file is managed by Ansible. Do not edit directly.
+
+[global]
+scheduler = "crond"
+default-command = "backup"
+
+# This default profile contains settings that are shared across other profiles.
+# NOTE: Repository is now defined PER-PROFILE.
+[default]
+# Use the mounted cache directory for all operations to speed up subsequent runs.
+cache-dir = "/cache"
+# Automatically remove old cache directories to save space.
+cleanup-cache = true
+
+
+# Dynamically generate profiles from Ansible variables
+{% for profile in resticprofile_profiles %}
+# Profile for '{{ profile.name }}' backups.
+[{{ profile.name }}]
+  # Inherit common settings like 'cache-dir' from the [default] profile.
+  inherit = "default"
+  
+  # Define the repository URL for this specific profile.
+  # It combines the global S3 settings with the profile-specific path.
+  repository = "s3:http://{{ resticprofile_config.s3_server }}/{{ resticprofile_config.s3_bucket }}/{{ profile.repository_path }}"
+
+  # Configuration for the 'backup' command.
+  [{{ profile.name }}.backup]
+    # Backup schedule (cron syntax).
+    schedule = "{{ profile.schedule }}"
+
+    # List of directories to back up for this profile.
+    source = [
+      {% for path_map in profile.backup_paths %}
+      "{{ path_map.container }}"{{ "," if not loop.last }}
+      {% endfor %}
+    ]
+
+    # Read exclusion patterns from a global file.
+    exclude-file = [
+      "/etc/resticprofile/excludes.txt"
+    ]
+
+    # Use --one-file-system to avoid crossing filesystem boundaries.
+    one-file-system = true
+    # Exclude common cache directories to save space.
+    exclude-caches = true
+
+  # Configuration for retention policy (forget + prune).
+  [{{ profile.name }}.retention]
+    # Run this retention policy automatically after each successful backup.
+    after-backup = true
+    # prune = true
+    prune = false
+
+    keep-daily = {{ profile.retention.daily | default(0) }}
+    keep-weekly = {{ profile.retention.weekly | default(0) }}
+    keep-monthly = {{ profile.retention.monthly | default(0) }}
+    keep-yearly = {{ profile.retention.yearly | default(0) }}
+{% endfor %}

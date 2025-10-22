@@ -1,0 +1,77 @@
+---
+# Note: The 'sudo' package should have been installed
+
+- name: "Check if new user already exists"
+  ansible.builtin.command:
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - id
+      - "{{ new_user_name }}"
+  register: user_exists_check
+  failed_when: false # Command will fail if user does not exist, which is expected.
+  changed_when: false
+
+- name: "Create the new user account if it doesn't exist"
+  ansible.builtin.command:
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - useradd
+      - --create-home
+      - --groups
+      - "{{ new_user_groups }}"
+      - --shell
+      - "{{ new_user_shell }}"
+      - "{{ new_user_name }}"
+  when: user_exists_check.rc != 0 # rc will be non-zero if user doesn't exist.
+  changed_when: true
+
+- name: "Set the new user's password"
+  ansible.builtin.command:
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - chpasswd
+    stdin: "{{ new_user_name }}:{{ new_user_password }}"
+  changed_when: true
+  no_log: true # IMPORTANT: Prevents the password from being logged
+
+# - name: "DEBUG PASSWD"
+#   ansible.builtin.debug:
+#     msg: "{{ new_user_name }}:{{ new_user_password }}"
+
+- name: "Configure sudoers to allow 'wheel' group"
+  ansible.builtin.lineinfile:
+    path: "{{ mount_point }}/etc/sudoers"
+    state: present
+    # Find the line '# %wheel ALL=(ALL:ALL) ALL' and uncomment it
+    regexp: '^#\s*%wheel\s+ALL=\(ALL:ALL\)\s+ALL$'
+    line: '%wheel ALL=(ALL:ALL) ALL'
+    # Use 'visudo' to validate the sudoers file syntax before saving. This is crucial.
+    validate: "/usr/sbin/visudo -cf %s"
+
+- name: "Enable SSH daemon (sshd) if requested"
+  ansible.builtin.command:
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - systemctl
+      - enable
+      - sshd.service
+  when: enable_ssh
+  changed_when: true
+
+- name: "Add public SSH key for the new user"
+  # Use include_role for dynamic execution with specific parameters
+  ansible.builtin.include_role:
+    name: linux_ssh_add_pk
+  # Only run this if a public key path has been provided
+  when: new_user_public_key_path is defined and new_user_public_key_path != ""
+  # Pass variables to the included role to override its defaults
+  vars:
+    # Tell the role to operate inside our chroot environment
+    chroot_path: "{{ mount_point }}"
+    ssh_user_name: "{{ new_user_name }}"
+    ssh_user_home: "/home/{{ new_user_name }}"
+    public_key_path: "{{ new_user_public_key_path }}"

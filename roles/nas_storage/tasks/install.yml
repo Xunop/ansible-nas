@@ -1,0 +1,35 @@
+---
+- name: "Ensure ZFS packages are installed for {{ ansible_os_family }}"
+  ansible.builtin.package:
+    name: "{{ zfs_packages[ansible_os_family] }}"
+    state: present
+    update_cache: true
+  when: ansible_os_family in zfs_packages
+  register: pkg_result
+  until: pkg_result is success
+  retries: 5
+  delay: 10
+  tags:
+    - nas
+    - storage
+    - packages
+
+- name: "Ensure ZFS kernel module is loaded"
+  community.general.modprobe:
+    name: zfs
+    state: present
+  tags:
+    - nas
+    - storage
+
+- name: "Ensure hostid is generated for ZFS pool imports"
+  ansible.builtin.shell: "zgenhostid $(hostid)"
+  become: true
+  args:
+    creates: /etc/hostid
+  changed_when: "hostid_task.rc == 0"
+  register: hostid_task
+  tags:
+    - nas
+    - storage
+    - packages

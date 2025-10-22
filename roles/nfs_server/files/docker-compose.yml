@@ -1,0 +1,15 @@
+# This file is managed by Ansible.
+services:
+  nfs-server:
+    image: nfs-server:latest
+    container_name: nfs-server
+    privileged: true
+    restart: unless-stopped
+    ports:
+      - "2049:2049"
+      - "111:111"
+      - "111:111/udp"
+    volumes:
+      - "./exports:/etc/exports:ro"
+
+      - "./export:/export:rw"

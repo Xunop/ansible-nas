@@ -1,0 +1,14 @@
+---
+repositories_to_add:
+  - name: archzfs
+    servers:
+      - "https://github.com/archzfs/archzfs/releases/download/experimental"
+    siglevel: Required
+    key_id: "3A9917BF0DED5C13F69AC68FABEC0A1208037BE9"
+    keyserver: "keyserver.ubuntu.com"
+
+  - name: archlinuxcn
+    servers:
+      - "https://repo.archlinuxcn.org/$arch"
+    siglevel: Optional # default
+    keyring_package: "archlinuxcn-keyring"

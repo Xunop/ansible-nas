@@ -1,0 +1,27 @@
+---
+- name: "Gather and Cache Dynamic Facts for NAS"
+  hosts: nas
+  become: true
+  gather_facts: false
+  tags:
+    - always
+
+  tasks:
+    - name: "Fail if zfs_dataset_owner is not defined"
+      ansible.builtin.fail:
+        msg: "The variable 'zfs_dataset_owner' must be defined in your inventory or group_vars."
+      when: zfs_dataset_owner is not defined
+
+    - name: "Get UID/GID for the primary NAS data owner ({{ zfs_dataset_owner }})"
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ zfs_dataset_owner }}"
+      register: nas_owner_details
+
+    - name: "Cache the NAS owner's details as facts"
+      ansible.builtin.set_fact:
+        nas_owner_name: "{{ zfs_dataset_owner }}"
+        nas_owner_group: "{{ zfs_dataset_group }}"
+        nas_owner_uid: "{{ nas_owner_details.ansible_facts.getent_passwd[zfs_dataset_owner][1] }}"
+        nas_owner_gid: "{{ nas_owner_details.ansible_facts.getent_passwd[zfs_dataset_owner][2] }}"
+        # cacheable: true

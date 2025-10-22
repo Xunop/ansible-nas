@@ -1,0 +1,23 @@
+# This file is managed by Ansible. Do not edit directly.
+
+services:
+  resticprofile:
+    image: "creativeprojects/resticprofile:latest"
+    container_name: "resticprofile_backup"
+    hostname: "localhost"
+    entrypoint: '/bin/sh'
+    command:
+      - '-c'
+      - 'resticprofile schedule --all && crond -f'
+    environment:
+      - TZ=Asia/Shanghai
+      - RESTIC_PASSWORD=EXAMPLE_PASSWORD_CHANGE_ME
+      - AWS_ACCESS_KEY_ID=EXAMPLE_ACCESS_KEY_CHANGE_ME
+      - AWS_SECRET_ACCESS_KEY=EXAMPLE_SECRET_KEY_CHANGE_ME
+    volumes:
+      # Mount the config directory (read-only)
+      - "./profiles.toml:/etc/profiles.toml:ro"
+      # Mount the cache directory
+      - "./storage/container/resticprofile/cache:/cache"
+      # Mount the host paths to be backed up (read-only)
+      - "/{{ zfs_pool_name }}:/backups/storage:ro"

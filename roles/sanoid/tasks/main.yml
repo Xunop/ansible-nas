@@ -1,0 +1,21 @@
+---
+- name: "Install Sanoid"
+  ansible.builtin.package:
+    name: "sanoid"
+    state: "present"
+    update_cache: true
+
+- name: "Template sanoid configuration file"
+  ansible.builtin.template:
+    src: "sanoid.conf.j2"
+    dest: "{{ sanoid_conf_path }}"
+    owner: "root"
+    group: "root"
+    mode: '0644'
+  notify: "Restart sanoid timer" # Notify handler on change
+
+- name: "Ensure sanoid timer is enabled and started"
+  ansible.builtin.systemd:
+    name: "sanoid.timer"
+    enabled: "yes"
+    state: "started"

@@ -1,0 +1,40 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
+# This file is managed by Ansible.
+#
+{# Convert generic options string to a list for easier manipulation -#}
+{% set generic_options_list = nfs_server_config.default_options.generic.split(',') -%}
+
+{# Define user mapping options once to reuse -#}
+{% set user_mapping = ['all_squash', 'anonuid=' ~ nfs_server_config.default_options.user_mapping.anonuid, 'anongid=' ~ nfs_server_config.default_options.user_mapping.anongid] -%}
+
+{# Define options for the root export (fsid=0) -#}
+{% set root_options = (['ro,fsid=0,sync,no_subtree_check,insecure'] + user_mapping) | join(',') -%}
+
+# Export the unified NFS root
+{{ nfs_server_config.nfs_export_root }} {{ nfs_server_config.default_clients }}({{ root_options }})
+
+# Export the individual shares under the root
+{% for share in nfs_server_config.shares %}
+{%   set client_string = share.clients | default(nfs_server_config.default_clients) %}
+{# Start with the default set of options for every share -#}
+{%   set current_share_options = generic_options_list + ['nohide'] + user_mapping %}
+
+{# Check if custom options are defined for this specific share and add them -#}
+{%   if share.options is defined and share.options is mapping %}
+{%     for key, value in share.options.items() %}
+{#       If the value is literally `true`, just add the key (e.g., 'crossmnt') -#}
+{%       if value is sameas true %}
+{%         set _ = current_share_options.append(key) %}
+{#       Otherwise, add it as key=value (e.g., 'fsid=10') -#}
+{%       else %}
+{%         set _ = current_share_options.append(key ~ '=' ~ value) %}
+{%       endif %}
+{%     endfor %}
+{%   endif %}
+
+{# Join all options into the final comma-separated string for this share -#}
+{%   set final_options_string = current_share_options | join(',') %}
+{{ nfs_server_config.nfs_export_root }}/{{ share.dest }} {% for client in client_string.split() %}{{ client }}({{ final_options_string }}) {% endfor %}
+
+{% endfor %}
+

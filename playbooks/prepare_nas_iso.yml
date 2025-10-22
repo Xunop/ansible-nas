@@ -1,0 +1,10 @@
+---
+- name: Build a custom Arch Linux ISO for NAS installation
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - arch_iso_builder
+  vars:
+    # ssh_public_key: "{{ lookup('file', '/path/to/your/other.pub') }}"
+    output_iso_path: "{{ (playbook_dir | dirname) }}/build/archlinux-nas-installer.iso"

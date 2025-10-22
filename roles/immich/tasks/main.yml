@@ -1,0 +1,38 @@
+---
+- name: Start Immich
+  when: item.value.enabled
+  block:
+    - name: Ensure Immich config directory exists
+      ansible.builtin.file:
+        path: "{{ item.value.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Template Immich environment file
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ item.value.config_dir }}/.env"
+        mode: '0644'
+      register: immich_env_result
+
+    - name: Template Immich docker-compose.yml
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ item.value.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      register: immich_compose_result
+
+    - name: Start the Immich service
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: present
+        pull: always
+        recreate: "{{ 'always' if immich_env_result.changed or immich_compose_result.changed else 'auto' }}"
+
+- name: Stop Immich
+  when: not item.value.enabled
+  block:
+    - name: Stop Immich
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: absent

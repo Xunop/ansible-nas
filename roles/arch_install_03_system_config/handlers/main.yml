@@ -1,0 +1,11 @@
+---
+- name: Reload systemd in chroot
+  listen: "Reload systemd in chroot"
+  ansible.builtin.command:
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - systemctl
+      - daemon-reload
+  changed_when: false
+  # noqa: command-instead-of-module inline-env-var

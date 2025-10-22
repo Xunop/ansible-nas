@@ -1,0 +1,40 @@
+---
+- name: Deploy Samba Server
+  when: samba_server_config.enabled | default(false)
+  block:
+    - name: Ensure Samba config directory exists
+      ansible.builtin.file:
+        path: "{{ samba_server_config.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Generate smb.conf for multiple shares
+      ansible.builtin.template:
+        src: "smb.conf.j2"
+        dest: "{{ samba_server_config.config_dir }}/smb.conf"
+        mode: '0644'
+      notify: Restart samba
+
+    - name: Generate users.conf for multiple users
+      ansible.builtin.template:
+        src: "users.conf.j2"
+        dest: "{{ samba_server_config.config_dir }}/users.conf"
+        mode: '0644'
+      notify: Restart samba
+
+    - name: Generate Docker Compose file
+      ansible.builtin.template:
+        src: "docker-compose.yml.j2"
+        dest: "{{ samba_server_config.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      notify: Restart samba
+
+    - name: Ensure Samba service is started and healthy
+      community.docker.docker_compose_v2:
+        project_src: "{{ samba_server_config.config_dir }}"
+        state: present
+
+  rescue:
+    - name: Fail task if samba deployment fails
+      ansible.builtin.fail:
+        msg: "Samba deployment failed. Please check the configuration and logs."

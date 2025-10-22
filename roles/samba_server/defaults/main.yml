@@ -1,0 +1,26 @@
+samba_server_config:
+  enabled: false
+  config_dir: "/opt/samba_stack"
+  image: "dockurr/samba:4.21"
+  timezone: "Asia/Shanghai"
+  users: []
+  #   - name: "backup_user"
+  #     password: "YourSecurePassword1"
+  #   - name: "admin_user"
+  #     password: "YourSecurePassword2"
+
+  # Samba will share follow path, these directories should correspond to zfs datasets
+  shares: []
+    # - name: "Public"
+    #   path: "/storage/media/public"
+    #   read_only: "no"
+    #   guest_ok: "yes"
+    # - name: "Media"
+    #   path: "/storage/media"
+    #   read_only: "yes"
+    #   guest_ok: "yes"
+    # - name: "Backups"
+    #   path: "/storage/backups"
+    #   read_only: "no"
+    #   guest_ok: "no"
+    #   users: "backup_user,admin_user"

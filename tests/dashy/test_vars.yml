@@ -1,0 +1,31 @@
+dashy_page_info:
+  title: "My Home Lab"
+dashy_app_config:
+  theme: "nord-frost"
+
+base_domain: "nas.yourdomain.com"
+
+services:
+  traefik:
+    enabled: true
+    hostname: "traefik"
+    dashy_section: "Infrastructure"
+    description: "Edge Router and Reverse Proxy"
+    icon: "infrastructure/traefik.png"
+
+  jellyfin:
+    enabled: true
+    hostname: "jellyfin"
+    dashy_section: "Media"
+    description: "Media Streaming Server"
+    icon: "media/jellyfin.png"
+
+  prometheus:
+    enabled: false
+    hostname: "prometheus"
+    dashy_section: "Infrastructure"
+    description: "Metrics and Monitoring"
+
+  dashy:
+    enabled: true
+    hostname: "dashy"

@@ -1,0 +1,180 @@
+---
+# Gather facts about existing block devices to check for existing partitions.
+- name: "Check: Gather block device facts"
+  ansible.builtin.setup:
+    filter: ansible_devices
+  run_once: true
+
+- name: "Check: Determine if partitions already exist on {{ target_disk }}"
+  vars:
+    disk_name: "{{ target_disk.split('/')[-1] }}"
+    device_facts: "{{ ansible_devices.get(disk_name, {}) }}"
+    existing_partitions: "{{ device_facts.get('partitions', {}) }}"
+    p_suffix: "{{ 'p' if 'nvme' in disk_name else '' }}"
+    boot_partition_name: "{{ disk_name }}{{ p_suffix }}1"
+    root_partition_name: "{{ disk_name }}{{ p_suffix }}2"
+  ansible.builtin.set_fact:
+    partitions_exist: "{{ (boot_partition_name in existing_partitions) and (root_partition_name in existing_partitions) | bool }}"
+  run_once: true
+  # tags: [always, disk_check]
+
+- name: "Check: Ensure 'target_disk' variable is defined"
+  ansible.builtin.fail:
+    msg: "Error: The 'target_disk' variable is not defined. Please run the playbook with '-e \"target_disk=/dev/your_disk\"'."
+  when: target_disk is not defined
+
+- name: "Final Confirmation: Warn user that all data will be erased"
+  ansible.builtin.pause:
+    prompt: |
+      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!! WARNING !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+      This role will completely erase all data on the disk '{{ target_disk }}'.
+      The root filesystem will be formatted as '{{ root_fs }}'.
+      This action is IRREVERSIBLE!
+      Please type 'yes' to confirm you want to proceed.
+      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    echo: true
+  register: confirmation
+  run_once: true
+  # Only ask for confirmation if the partitions don't already exist.
+  when: not partitions_exist
+
+- name: "Check user confirmation"
+  ansible.builtin.fail:
+    msg: "Operation canceled by the user."
+  # This check is also conditional on the pause task having run.
+  when:
+    - not partitions_exist
+    - confirmation.user_input | lower != 'yes'
+  run_once: true
+
+# This block contains all the destructive/changing tasks.
+# It will be skipped entirely if the partitions already exist.
+- name: "Block: Partition and Format Disk"
+  when: not partitions_exist
+  block:
+    - name: "Ensure all required dependencies are installed"
+      ansible.builtin.package:
+        name:
+          - gptfdisk   # for sgdisk (parted module dependency)
+          - dosfstools # for mkfs.fat
+          - e2fsprogs  # for mkfs.ext4
+          - btrfs-progs # for mkfs.btrfs
+        state: present
+        update_cache: true
+
+    - name: "Pre-cleanup: Unmount target mount points to avoid conflicts"
+      ansible.posix.mount:
+        path: "{{ item }}"
+        state: unmounted
+      loop:
+        - "{{ mount_point }}/boot"
+        - "{{ mount_point }}"
+      failed_when: false
+
+    - name: "Wipe: Erase all existing partition tables and signatures from the target disk"
+      ansible.builtin.command: "sgdisk --zap-all {{ target_disk }}"
+      changed_when: true
+
+    - name: "Partition: Create EFI System Partition"
+      community.general.parted:
+        device: "{{ target_disk }}"
+        number: 1
+        label: gpt
+        part_start: "1MiB"
+        part_end: "{{ boot_partition_size }}"
+        name: 'EFI system'
+        flags: [boot, esp]
+        state: present
+      register: efi_partition_result
+
+    - name: "Partition: Create root partition (using remaining space)"
+      community.general.parted:
+        device: "{{ target_disk }}"
+        number: 2
+        label: gpt
+        part_start: "{{ boot_partition_size }}"
+        part_end: "100%"
+        name: 'Arch Linux root'
+        state: present
+      register: root_partition_result
+
+    - name: "Notify kernel of partition table changes"
+      ansible.builtin.command: "partprobe {{ target_disk }}"
+      changed_when: true
+      # Only run if partitions were actually created/changed.
+      when: efi_partition_result.changed or root_partition_result.changed
+
+    - name: "Set facts for partition device names"
+      ansible.builtin.set_fact:
+        part_prefix: "{{ target_disk }}{{ 'p' if 'nvme' in target_disk else '' }}"
+        cacheable: true
+
+    - name: "Set facts for partition device paths"
+      ansible.builtin.set_fact:
+        boot_partition: "{{ part_prefix }}1"
+        root_partition: "{{ part_prefix }}2"
+        cacheable: true
+
+    - name: "Format: Format the EFI partition as FAT32"
+      community.general.filesystem:
+        fstype: vfat
+        dev: "{{ boot_partition }}"
+        # The module will check if formatting is needed.
+
+    - name: "Format: Format the root partition as {{ root_fs }}"
+      community.general.filesystem:
+        fstype: "{{ root_fs }}"
+        dev: "{{ root_partition }}"
+        opts: "-L {{ root_label }}"
+
+# These tasks are safe to run every time and are idempotent.
+
+- name: "Set facts for partition device names (if not set in block)"
+  ansible.builtin.set_fact:
+    part_prefix: "{{ target_disk }}{{ 'p' if 'nvme' in target_disk else '' }}"
+    cacheable: true
+  when: part_prefix is not defined
+
+- name: "Set facts for partition device paths (if not set in block)"
+  ansible.builtin.set_fact:
+    boot_partition: "{{ part_prefix }}1"
+    root_partition: "{{ part_prefix }}2"
+    cacheable: true
+  when: boot_partition is not defined
+
+- name: "Mount: Ensure root mount point directory exists"
+  ansible.builtin.file:
+    path: "{{ mount_point }}"
+    state: directory
+    mode: '0755'
+
+- name: "Mount: Mount the root filesystem"
+  ansible.posix.mount:
+    path: "{{ mount_point }}"
+    src: "{{ root_partition }}"
+    fstype: "{{ root_fs }}"
+    opts: "{{ 'compress-force=zstd,defaults,noatime' if root_fs == 'btrfs' else 'defaults' }}"
+    state: mounted
+
+- name: "Mount: Ensure boot mount point directory exists"
+  ansible.builtin.file:
+    path: "{{ mount_point }}/boot"
+    state: directory
+    mode: '0755'
+
+- name: "Mount: Mount the EFI partition"
+  ansible.posix.mount:
+    path: "{{ mount_point }}/boot"
+    src: "{{ boot_partition }}"
+    fstype: vfat
+    opts: "defaults,noatime,uid=0,gid=0,fmask=0077,dmask=0077"
+    state: mounted
+
+- name: "Finalize: Display final mount status"
+  ansible.builtin.command: "df -h {{ mount_point }} {{ mount_point }}/boot"
+  register: df_output
+  changed_when: false
+
+- name: "Print mount status"
+  ansible.builtin.debug:
+    var: df_output.stdout_lines

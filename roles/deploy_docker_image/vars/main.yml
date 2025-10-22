@@ -1,0 +1,14 @@
+---
+# The name and tag for your docker image
+image_name: "my-awesome-app"
+image_tag: "1.0.0"
+
+# The full image name with tag
+full_image_name: "{{ image_name }}:{{ image_tag }}"
+
+# Path to the directory containing your Dockerfile on the localhost
+# Note: Use an absolute path or a path relative to the playbook file.
+dockerfile_build_context: "./app"
+
+# Temporary path on both localhost and remote to store the image archive
+image_archive_path: "/tmp/{{ image_name }}_{{ image_tag }}.tar"

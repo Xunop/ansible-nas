@@ -1,0 +1,8 @@
+---
+# Defaults for restic role
+# All configuration is expected to be in inventory group_vars.
+resticprofile_config:
+  enabled: false # Disabled by default unless overridden in group_vars
+
+# Provide an empty list as default for the profiles
+resticprofile_profiles: []

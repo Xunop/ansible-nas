@@ -1,0 +1,5 @@
+---
+- name: Restart samba
+  community.docker.docker_compose_v2:
+    project_src: "{{ samba_server_config.config_dir }}"
+    state: restarted

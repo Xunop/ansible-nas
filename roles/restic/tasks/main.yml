@@ -1,0 +1,51 @@
+---
+- name: Manage Resticprofile Backup Service
+  when: resticprofile_config.enabled | default(false)
+  block:
+    - name: Ensure resticprofile config directory exists
+      ansible.builtin.file:
+        path: "{{ resticprofile_config.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Ensure restic cache directory exists in hosts
+      ansible.builtin.file:
+        path: "{{ resticprofile_config.cache_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Template resticprofile configuration
+      ansible.builtin.template:
+        src: profiles.toml.j2
+        dest: "{{ resticprofile_config.config_dir }}/profiles.toml"
+        mode: '0644'
+      register: restic_config_result
+
+    - name: Template exclude file to host
+      ansible.builtin.template:
+        src: excludes.txt.j2
+        dest: "{{ resticprofile_config.config_dir }}/excludes.txt"
+        mode: '0644'
+
+    - name: Template Docker Compose file
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ resticprofile_config.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      notify: Restart Resticprofile Service
+
+    - name: Start and enable the Resticprofile service
+      community.docker.docker_compose_v2:
+        project_src: "{{ resticprofile_config.config_dir }}"
+        state: present
+        # pull: always
+        recreate: "{{ 'always' if restic_config_result.changed else 'auto' }}"
+      register: compose_result
+
+- name: Stop Resticprofile Backup Service
+  when: not (resticprofile_config.enabled | default(false))
+  block:
+    - name: Stop and remove the resticprofile service
+      community.docker.docker_compose_v2:
+        project_src: "{{ resticprofile_config.config_dir }}"
+        state: absent

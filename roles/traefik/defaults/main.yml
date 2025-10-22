@@ -1,0 +1,12 @@
+traefik_project_dir: "{{ docker_base_dir }}/traefik"
+traefik_image: "traefik:v3.5"
+traefik_restart_policy: "always"
+
+traefik_main_domain: "nas-name.your-tailnet-name.ts.net"
+
+traefik_certs_path: "/var/lib/tailscale/certs"
+
+traefik_proxy_network_name: "proxy"
+
+traefik_dashboard_enabled: true
+traefik_dashboard_hostname: "traefik"

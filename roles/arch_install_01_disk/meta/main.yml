@@ -1,0 +1,5 @@
+---
+# Declares that this role depends on the community.general collection.
+# This helps with documentation and automated installation.
+collections:
+  - community.general

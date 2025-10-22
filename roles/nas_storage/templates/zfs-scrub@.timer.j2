@@ -1,0 +1,10 @@
+[Unit]
+Description=Monthly scrub of ZFS pool {{ zfs_pool_name }}
+
+[Timer]
+OnCalendar={{ zfs_scrub_calendar }}
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,518 @@
+# Example Configuration for ansible-nas
+# Copy this file to nas.yml and customize for your environment
+
+# Variable used only for NAS servers
+
+zfs_packages:
+  # Debian: ["zfsutils-linux"]
+  Archlinux: ["archzfs-linux-lts", "zfs-utils"]
+  # RedHat: ["zfs"]
+
+# ZFS Pool Configuration
+# Name of the ZFS pool to be created
+zfs_pool_name: "storage"
+
+# Disks to be used for creating the pool
+# IMPORTANT: Change these to match your actual disk paths
+zfs_pool_disks:
+  - "/dev/sda"  # Change to your actual disk
+  - "/dev/sdb"  # Change to your actual disk
+
+# RAID level for the pool (e.g., "mirror", "raidz1", "raidz2")
+zfs_pool_raid_level: "mirror"
+
+# ZFS Properties
+# Global properties applied to the pool root, inherited by all child datasets
+zfs_pool_global_properties:
+  compression: "lz4"
+  atime: "off"
+  xattr: "sa"
+  acltype: "posixacl"
+
+# ZFS Dataset Structure
+# Define the datasets to be created and their specific properties
+# 'path' is relative to the pool root
+# 'properties' is an optional dictionary to override global/parent properties
+zfs_datasets:
+  - path: media
+    properties:
+      recordsize: "1M" # Optimized for large files (movies, TV shows)
+    sanoid:
+      use_template: "media" # Apply the 'media' template
+      recursive: true
+  - path: media/animate
+  - path: media/movies
+  - path: media/tvshows
+  - path: media/music
+  - path: media/photos
+  - path: media/videos
+  - path: documents
+    sanoid:
+      use_template: "default"
+      recursive: true
+  - path: documents/books
+  - path: backups
+  - path: backups/workstation
+  - path: backups/laptop
+  - path: appdata
+  - path: appdata/openlist
+  # Add more datasets as needed
+
+# Permissions Configuration
+# Set default permissions for the created dataset directories
+zfs_dataset_owner: "{{ ansible_user }}"
+zfs_dataset_group: "{{ ansible_user }}"
+zfs_dataset_mode: '0775'
+
+# Maintenance Tasks
+# Enable a monthly ZFS scrub maintenance task
+zfs_scrub_enabled: true
+# systemd timer 'OnCalendar' format. Defaults to 2 AM on the first Saturday of each month
+# you can use `systemd-analyze calendar "Sat *-*-1..7 02:00:00"` to test it
+zfs_scrub_calendar: "Sat *-*-1..7 02:00:00"
+
+# Path to the sanoid configuration file.
+sanoid_conf_path: "/etc/sanoid/sanoid.conf"
+
+# Define multiple snapshot retention policies.
+# The key of each dictionary ('production', 'media') becomes the template name.
+sanoid_templates:
+  default:
+    frequently: 0
+    hourly: 0
+    daily: 7
+    monthly: 2
+    yearly: 0
+    autosnap: "yes"
+    autoprune: "yes"
+  production:
+    frequently: 4
+    hourly: 24
+    daily: 30
+    monthly: 3
+    yearly: 0
+    autosnap: "yes"
+    autoprune: "yes"
+  media:
+    frequently: 0
+    hourly: 0
+    daily: 14
+    monthly: 2
+    yearly: 0
+    autosnap: "yes"
+    autoprune: "yes"
+
+# NAS-specific software that needs to be installed
+# It will OVERRIDE common_package defined in linux group
+common_packages:
+  - base-devel        # Essential tools for building packages (e.g., make, gcc)
+  - man-db            # For viewing man pages
+  - man-pages         # The man pages themselves
+  - texinfo           # For viewing info pages
+  - base
+  - git
+  - htop
+  - zsh
+  - curl
+  - wget
+  - networkmanager
+  - openssh
+  - ntp
+  - sudo
+  - vim
+  - neovim
+  - tmux
+  - jq
+  - chezmoi           # Dotfile manager
+  - lsd               # Modern ls with icons and colors
+  - fzf
+  - fd
+  - smartmontools
+  - lm_sensors
+  - samba
+  - nfs-utils
+  # - podman
+  - docker
+  - docker-compose
+  - archzfs-linux-lts
+  - zfs-utils
+
+repositories_to_add:
+  - name: archzfs
+    servers:
+      - "https://github.com/archzfs/archzfs/releases/download/experimental"
+    siglevel: Required
+    key_id: "3A9917BF0DED5C13F69AC68FABEC0A1208037BE9"
+    keyserver: "keyserver.ubuntu.com"
+
+  - name: archlinuxcn
+    servers:
+      - "https://mirrors.ustc.edu.cn/archlinuxcn/$arch"
+      - "https://repo.archlinuxcn.org/$arch"
+    siglevel: Optional
+    keyring_package: "archlinuxcn-keyring"
+
+# Network and some services
+# IMPORTANT: Change these values to match your environment
+nas_lan_ip: "192.168.1.100"  # Change to your NAS IP
+base_domain: "example.com"   # Change to your domain
+media_path: "/storage/media"
+traefik_proxy_network_name: "proxy"
+
+# Use ansible-vault encrypt it, store in `inventory/nas/group_vars/all/vault.yml`
+traefik_acme_email: "{{ vault_traefik_acme_email }}"
+traefik_cf_api_token: "{{ vault_traefik_cf_api_token }}"
+traefik_alidns_api_key: "{{ vault_traefik_alidns_api_key }}"
+traefik_alidns_api_secret: "{{ vault_traefik_alidns_api_secret }}"
+
+container_base_dir: "/home/{{ ansible_user }}/container"
+appdata_dir: "/{{ zfs_pool_name }}/appdata"
+
+# Samba Server
+# Note: `force_user_name`、`force_user_uid`、`force_user_gid` var must need.
+samba_server_config:
+  enabled: true  # If false will skip deploy samba
+  config_dir: "{{ container_base_dir }}/samba"
+  image: "dockurr/samba:4.21"
+  timezone: "{{ timezone }}"
+
+  force_user_uid: "{{ nas_owner_uid }}"
+  force_user_gid: "{{ nas_owner_gid }}"
+  force_user_name: "{{ nas_owner_name }}"
+  force_user_group: "{{ nas_owner_group }}"
+
+  # IMPORTANT: Change username and update vault.yml with password
+  users:
+    - name: "nasuser"  # Change to your preferred username
+      password: "{{ vault_samba_password }}"
+    - name: "admin"
+      password: "{{ vault_samba_password }}"
+
+  # Samba will share follow path, these directories should correspond to zfs datasets
+  shares:
+    # - name: "Public"
+    #   path: "/storage/media/public"
+    #   read_only: "no"
+    #   guest_ok: "yes"
+    - name: "Media"
+      path: "/storage/media"
+      read_only: "no"
+      guest_ok: "no"
+      users: "nasuser,admin"
+    - name: "Documents"
+      path: "/storage/documents"
+      read_only: "no"
+      guest_ok: "no"
+      users: "nasuser,admin"
+    - name: "Backups"
+      path: "/storage/backups"
+      read_only: "no"
+      guest_ok: "no"
+      users: "admin"
+
+# for nfs and samba
+linux_user_config:
+  name: "shared"
+  group: "shared"
+  shell: "/sbin/nologin"
+  system: true
+
+nfs_server_config:
+  enabled: true
+
+  # Directory where the Docker Compose project files (docker-compose.yml, exports) are stored.
+  config_dir: "{{ container_base_dir }}/nfs"
+
+  # Use the custom-built image with the streamlined startup logic.
+  container_image: "nfs-server:latest"
+  container_name: "nfs-server"
+
+  # The root directory for the unified NFS export tree.
+  nfs_export_root: "/export"
+
+  # A list of directories to share. Each 'path' should be an absolute path on the host.
+  # We can specify allowed clients for each share individually.
+  # IMPORTANT: Update client IPs to match your network
+  shares:
+    - path: "/storage/media"
+      dest: "media" # Will be mounted at /export/media
+      clients: "192.168.1.0/24 10.0.0.0/8" # Change to your network
+      options:
+        crossmnt: true
+    - path: "/storage/documents"
+      dest: "documents"
+      options:
+        crossmnt: true
+      clients: "192.168.1.0/24 10.0.0.0/8" # Change to your network
+    - path: "/storage/backups"
+      dest: "backups"
+      # If 'clients' is not specified, 'default_clients' below will be used.
+    # - path: "/srv/documents"
+    #   clients: "192.168.1.100"
+
+  # The default value to use when 'clients' is not specified in a share.
+  # IMPORTANT: Change to your network
+  default_clients: "192.168.1.0/24"
+
+  # Unified user mapping and NFS options.
+  default_options:
+    user_mapping:
+      squash: "all_squash"
+      anonuid: "{{ nas_owner_uid }}"
+      anongid: "{{ nas_owner_gid }}"
+    generic: "rw,sync,no_subtree_check,no_auth_nlm,insecure"
+
+# Services configuration
+# Enable/disable services as needed
+services:
+  traefik:
+    enabled: true
+    hostname: "traefik" # generate traefik.nas.yourdomain.com
+    config_dir: "{{ container_base_dir }}/traefik"
+    image: "traefik:v3.5"
+    container_name: "traefik"
+    restart_policy: "always"
+    volumes:
+      - { path: "/var/run/docker.sock", dest: "/var/run/docker.sock", options: "ro" }
+      - { path: "{{ services.traefik.config_dir }}/data/traefik.yml", dest: "/etc/traefik/traefik.yml", options: "ro" }
+      - { path: "{{ services.traefik.config_dir }}/data/acme.json", dest: "/etc/traefik/acme.json"}
+      - { path: "{{ services.traefik.config_dir }}/logs", dest: "/var/log/traefik"}
+    # Dashy-specific keys
+    dashy_section: "Infrastructure"
+    description: "Edge Router and Reverse Proxy"
+    icon: "hl-traefik"
+
+  openlist:
+    enabled: true
+    hostname: "openlist" # for traefik
+    config_dir: "{{ container_base_dir }}/openlist"
+    image: "openlistteam/openlist:v4.1.2"
+    container_name: "openlist"
+    volumes:
+      - { path: "{{ appdata_dir }}/openlist", dest: "/opt/openlist/data" }
+    user_id: 1000
+    group_id: 1000
+    port: 5244
+    s3port: 5246
+    umask: "022"
+    restart_policy: "always"
+    # Dashy-specific keys
+    dashy_section: "File Manager"
+    description: "A file list program that supports multiple storage"
+    icon: "hl-openlist"
+
+  jellyfin:
+    enabled: false  # Set to true if you want to use Jellyfin
+    hostname: "jellyfin"
+    config_dir: "{{ container_base_dir }}/jellyfin"
+    image: "jellyfin/jellyfin:latest"
+    container_name: "jellyfin"
+    port: 8096
+    restart_policy: "always"
+    volumes:
+      - { path: "{{ services.jellyfin.config_dir }}/config", dest: "/config" }
+      - { path: "{{ services.jellyfin.config_dir }}/cache", dest: "/cache" }
+      - { path: "{{ media_path }}/movies", dest: "/media/movies", options: "ro" }
+      - { path: "{{ media_path }}/tvshows", dest: "/media/tvshows", options: "ro" }
+      - { path: "{{ media_path }}/music", dest: "/media/music", options: "ro" }
+    environment:
+      - "PUID={{ nas_owner_uid }}"
+      - "PGID={{ nas_owner_gid }}"
+      - "TZ={{ timezone }}"
+    # Dashy-specific keys
+    dashy_section: "Media"
+    description: "Media Streaming Server"
+    icon: "hl-jellyfin"
+
+  dashy:
+    enabled: true
+    hostname: "dashy"
+    config_dir: "{{ container_base_dir }}/dashy"
+    image: "lissy93/dashy:3.x"
+    container_name: "dashy"
+    port: 8097
+    restart_policy: "always"
+    volumes:
+      - { path: "{{ services.dashy.config_dir }}/conf.yml", dest: "/app/user-data/conf.yml", options: "ro" }
+    environment:
+      - "PUID={{ nas_owner_uid }}"
+      - "PGID={{ nas_owner_gid }}"
+      - "TZ={{ timezone }}"
+      - "PORT={{ services.dashy.port }}"
+
+  immich:
+    enabled: true
+    hostname: "immich"
+    config_dir: "{{ container_base_dir }}/immich"
+    restart_policy: "always"
+    project_name: "immich"
+
+    appdata_dir: "{{ appdata_dir }}/immich"
+    # Core Immich settings (used in .env)
+    version: "release" # Pin to a specific version like "v1.108.2" or use "release" for latest stable
+    upload_location: "{{ services.immich.appdata_dir }}/library"
+    db_data_location: "{{ services.immich.appdata_dir }}/postgres"
+    timezone: "{{ timezone }}"
+
+    # Database settings (used in .env)
+    db_username: "postgres"
+    db_database_name: "immich"
+    db_password: "{{ vault_immich_db_password }}"
+    db_storage_type: "hdd"
+
+    # Container settings
+    # Main service
+    server_port: 8098
+    # machine learning
+    ml_port: 8099
+    server_container_name: "immich_server"
+    server_image: "ghcr.io/immich-app/immich-server"
+    volumes:
+      - host: "/{{ zfs_pool_name }}/media/photos"
+        container: "/source/media/photos"
+        options: "ro"
+      - host: "/{{ zfs_pool_name }}/media/videos"
+        container: "/source/media/videos"
+        options: "ro"
+
+    # Machine learning service
+    ml_container_name: "immich_machine_learning"
+    ml_image: "ghcr.io/immich-app/immich-machine-learning"
+
+    # Redis service
+    redis_container_name: "immich_redis"
+    redis_image: "docker.io/valkey/valkey:8-bookworm@sha256:a137a2b60aca1a75130022d6bb96af423fefae4eb55faf395732db3544803280"
+
+    # Postgres service
+    postgres_container_name: "immich_postgres"
+    postgres_image: "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:32324a2f41df5de9efe1af166b7008c3f55646f8d0e00d9550c16c9822366b4a"
+    postgres_shm_size: "128mb"
+
+    # Named volume for ML models
+    model_cache_volume_name: "immich_model_cache"
+
+    # Dashy-specific keys
+    dashy_section: "Media"
+    description: "Photos adn videos Manager"
+    icon: "hl-immich"
+
+  eoasis:
+    enabled: true
+    hostname: "eoasis"
+    config_dir: "{{ container_base_dir }}/eoasis"
+    image: "eoasis:latest"
+    container_name: "eoasis"
+    port: 8100
+    restart_policy: "always"
+    volumes:
+      # - { path: "{{ services.eoasis.config_dir }}/conf.toml", dest: "/app/user-data/conf.toml", options: "ro" }
+      - { path: "{{ appdata_dir }}/eoasis", dest: "/var/opt/e-oasis" }
+    environment:
+      - "PUID={{ nas_owner_uid }}"
+      - "PGID={{ nas_owner_gid }}"
+      - "TZ={{ timezone }}"
+      - "PORT={{ services.eoasis.port }}"
+
+# resticprofile need to use openlist
+resticprofile_config:
+  # Enable the backup service for hosts in this group
+  enabled: true
+
+  # Base directory for configuration on the target host
+  config_dir: "{{ container_base_dir }}/resticprofile"
+  # Base directory for the restic cache on the target host
+  cache_dir: "{{ appdata_dir }}/restic/cache"
+
+  # Docker container settings
+  image: "creativeprojects/resticprofile:latest"
+  container_name: "resticprofile_backup"
+  hostname: "{{ inventory_hostname }}" # Use the Ansible inventory hostname for snapshots
+  timezone: "{{ timezone }}"
+
+  # S3 backend settings. Secrets are stored in the vault.
+  s3_server: "openlist:{{ services.openlist.s3port }}"
+  s3_bucket: "restic_backup"
+  # s3_repo_path: "s3:http://{{ resticprofile_config.s3_server }}/{{ resticprofile_config.s3_bucket }}"
+  # resticprofile_repository_url: "s3:http://{{ resticprofile_config.s3_server }}/{{ resticprofile_config.s3_bucket }}"
+  # ansible-vault encrypt_string --ask-vault-pass "YOUR_REPO_PASSWORD" --name "resticprofile_repo_password"
+  resticprofile_repo_password: "{{ vault_resticprofile_repo_password }}"
+
+  # ansible-vault encrypt_string --ask-vault-pass "YOUR_S3_ACCESS_KEY" --name "resticprofile_s3_access_key"
+  resticprofile_s3_access_key: "{{ vault_resticprofile_s3_access_key }}"
+
+  # ansible-vault encrypt_string --ask-vault-pass "YOUR_S3_SECRET_KEY" --name "resticprofile_s3_secret_key"
+  resticprofile_s3_secret_key: "{{ vault_resticprofile_s3_secret_key }}"
+
+  resticprofile_backup_schedule: "*-*-* 00:03:00"
+  # Dynamic Backup Paths
+  # These paths on the host will be mounted into the backup container.
+  # The key is the path on the host, the value is the mount point inside the container.
+  # We are backing up the entire ZFS pool and the container config directory.
+  backup_paths:
+    - host: "/{{ zfs_pool_name }}"
+      container: "/backups/zfs_pool"
+    # "{{ container_base_dir }}": "/backups/container_configs" # This is inside /storage, so it's already included.
+
+  # Restic's --keep policy for the prune job
+  prune_keep_policy:
+    daily: 7
+    weekly: 4
+    monthly: 12
+    yearly: 3
+
+  # Restic global settings
+  cleanup_cache: true
+
+# List of backup profiles. Each item generates a profile in profiles.toml
+resticprofile_profiles:
+  # Profile for: Photos
+  - name: "photos"
+    repository_path: "photos"       # Repository will be at: s3:.../restic-backups/photos
+    schedule: "Sat *-*-* 03:00:00"  # Weekly, on Saturday at 3:00 AM
+    backup_paths:
+      - host: "/{{ zfs_pool_name }}/media/photos"
+        container: "/source/media/photos"
+    retention: # Long-term retention for irreplaceable memories
+      daily: 0
+      weekly: 12
+      monthly: 12
+      yearly: 0
+
+  # Profile for: Personal Videos
+  - name: "videos"
+    repository_path: "videos"       # Repository will be at: s3:.../restic-backups/videos
+    schedule: "Sat *-*-* 04:00:00"  # Weekly, on Saturday at 4:00 AM
+    backup_paths:
+      - host: "/{{ zfs_pool_name }}/media/videos"
+        container: "/source/media/videos"
+    retention: # Long-term retention
+      daily: 0
+      weekly: 12
+      monthly: 12
+      yearly: 0
+
+  # Profile for: Documents
+  - name: "documents"
+    repository_path: "documents" # Repository will be at: s3:.../restic-backups/documents
+    schedule: "Sat *-*-* 00:00:00" # Weekly, on Saturday at 00:00 AM
+    backup_paths:
+      - host: "/{{ zfs_pool_name }}/documents"
+        container: "/source/documents"
+    retention: # Critical documents need very long retention
+      daily: 0
+      weekly: 16
+      monthly: 24
+      yearly: 2
+
+  # Profile for: PC/Laptop Backups
+  - name: "pc_backups"
+    repository_path: "pc_backups"  # Repository will be at: s3:.../restic-backups/pc_backups
+    schedule: "Sat *-*-* 01:00:00" # Weekly, on Saturday at 1:00 AM
+    backup_paths:
+      - host: "/{{ zfs_pool_name }}/backups"
+        container: "/source/backups"
+    retention: # PC backups have more churn, maybe a slightly shorter policy is fine
+      daily: 0
+      weekly: 8
+      monthly: 6
+      yearly: 0

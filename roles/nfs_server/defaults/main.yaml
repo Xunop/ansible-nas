@@ -1,0 +1,36 @@
+---
+nfs_server_config:
+  enabled: false
+
+  # Directory where the Docker Compose project files (docker-compose.yml, exports) are stored.
+  config_dir: "/opt/nfs_service"
+
+  # Use the custom-built image with the streamlined startup logic.
+  container_image: "my-nfs-server:clean-start"
+  container_name: "nfs-server"
+
+  # The root directory for the unified NFS export tree.
+  nfs_export_root: "/export"
+
+  # A list of directories to share. Each 'path' should be an absolute path on the host.
+  # We can specify allowed clients for each share individually.
+  shares: []
+    # - path: "/storage/media"
+    #   dest: "media" # Will be mounted at /export/media
+    #   clients: "192.168.1.0/24 10.0.0.0/8" # Allows multiple clients/subnets
+    # - path: "/storage/backups"
+    #   dest: "backups"
+      # If 'clients' is not specified, 'default_clients' below will be used.
+    # - path: "/srv/documents"
+    #   clients: "192.168.1.100"
+
+  # The default value to use when 'clients' is not specified in a share.
+  default_clients: "*"
+
+  # Unified user mapping and NFS options.
+  default_options: []
+    # user_mapping:
+    #   squash: "all_squash"
+    #   anonuid: 1005
+    #   anongid: 1005
+    # generic: "rw,sync,no_subtree_check,no_auth_nlm,insecure"

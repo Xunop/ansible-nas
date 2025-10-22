@@ -1,0 +1,13 @@
+---
+- name: "Set correct permissions on dataset mount points"
+  ansible.builtin.file:
+    path: "/{{ zfs_pool_name }}/{{ item.path }}"
+    state: directory
+    owner: "{{ zfs_dataset_owner }}"
+    group: "{{ zfs_dataset_group }}"
+    mode: "{{ zfs_dataset_mode }}"
+  loop: "{{ zfs_datasets }}"
+  tags:
+    - nas
+    - storage
+    - permissions

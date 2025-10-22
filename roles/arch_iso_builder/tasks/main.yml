@@ -1,0 +1,178 @@
+---
+- name: "Set a consistent build directory path for this run"
+  ansible.builtin.set_fact:
+    build_dir: "{{ build_dir }}"
+    iso_cache_dir: "{{ iso_cache_dir }}"
+
+- name: "BLOCK: Build Arch Linux ISO with cloud-init using Archiso"
+  block:
+    - name: "Create a temporary build directory"
+      ansible.builtin.file:
+        state: directory
+        path: "{{ build_dir }}"
+        mode: "0755"
+
+    - name: "Copy Archiso 'releng' profile to build directory"
+      ansible.builtin.copy:
+        src: "/usr/share/archiso/configs/releng/"
+        dest: "{{ build_dir }}/"
+        remote_src: true
+        directory_mode: true
+        mode: "0755"
+
+    # Need to fix
+    - name: "BLOCK: Prepare and inject offline repository"
+      when: enable_offline_install
+      block:
+        - name: "Ensure local repository directory exists on host"
+          ansible.builtin.file:
+            path: "{{ local_repo_path }}"
+            state: directory
+            mode: "0755"
+          delegate_to: localhost
+
+        - name: "Download packages to local repository (if needed)"
+          ansible.builtin.command:
+            cmd: >
+              pacman -Syw --noconfirm --cachedir {{ local_repo_path }}
+              --dbpath /tmp/blankdb-{{ 1000000 | random }}
+              {{ offline_packages | join(' ') }}
+          become: true
+          register: pacman_download_result
+          changed_when: "'downloading' in pacman_download_result.stdout"
+          failed_when: "'error: target not found' in pacman_download_result.stderr"
+
+        - name: "Create custom repository database"
+          ansible.builtin.command:
+            cmd: >
+              repo-add {{ local_repo_path }}/custom.db.tar.zst {{ local_repo_path }}/*.pkg.tar.zst
+          args:
+            removes: "{{ local_repo_path }}/custom.db.tar.zst"
+          become: true
+
+        - name: "Create repository directory inside airootfs"
+          ansible.builtin.file:
+            path: "{{ build_dir }}/airootfs/{{ iso_repo_path_in_iso.lstrip('/') }}"
+            state: directory
+            mode: "0755"
+
+        - name: "Copy local repository into airootfs"
+          ansible.builtin.copy:
+            src: "{{ local_repo_path }}/"
+            dest: "{{ build_dir }}/airootfs/{{ iso_repo_path_in_iso.lstrip('/') }}/"
+            mode: "0644"
+            directory_mode: "0755"
+
+        - name: "Configure pacman.conf for offline usage"
+          ansible.builtin.template:
+            src: "templates/pacman.conf.j2"
+            dest: "{{ build_dir }}/pacman.conf"
+            mode: "0644"
+
+    - name: "Create cloud-init seed directory in the profile"
+      ansible.builtin.file:
+        state: directory
+        path: "{{ build_dir }}/airootfs/var/lib/cloud/seed/nocloud/"
+        mode: "0755"
+
+    - name: "Create cloud-init 'meta-data' file"
+      ansible.builtin.copy:
+        content: ""
+        dest: "{{ build_dir }}/airootfs/var/lib/cloud/seed/nocloud/meta-data"
+        mode: "0644"
+
+    - name: "Create cloud-init 'user-data' file with SSH key"
+      ansible.builtin.template:
+        src: "templates/user-data.j2"
+        dest: "{{ build_dir }}/airootfs/var/lib/cloud/seed/nocloud/user-data"
+        mode: "0644"
+      vars:
+        user_ssh_key: "{{ ssh_public_key }}"
+
+    - name: "Create cloud-init 'network-config' file"
+      ansible.builtin.copy:
+        content: |
+          version: 2
+          config: disabled
+        dest: "{{ build_dir }}/airootfs/var/lib/cloud/seed/nocloud/network-config"
+        mode: "0644"
+
+    - name: "BLOCK: Configure Wi-Fi auto-connection using iwd"
+      when: enable_wifi_autoconnect
+      block:
+        - name: "Assert that Wi-Fi credentials are provided"
+          ansible.builtin.assert:
+            that:
+              - wifi_ssid | length > 0
+              - wifi_psk | length > 0
+            fail_msg: "When 'enable_wifi_autoconnect' is true, 'wifi_ssid' and 'wifi_psk' must be set."
+            quiet: true
+
+        - name: "Create iwd configuration directory in airootfs"
+          become: true
+          ansible.builtin.file:
+            path: "{{ build_dir }}/airootfs/var/lib/iwd"
+            state: directory
+            owner: "root"
+            group: "root"
+            mode: "0700"
+
+        - name: "Create iwd network configuration file for the specified Wi-Fi"
+          become: true
+          ansible.builtin.template:
+            src: "templates/iwd_network.psk.j2"
+            dest: "{{ build_dir }}/airootfs/var/lib/iwd/{{ wifi_ssid }}.psk"
+            owner: "root"
+            group: "root"
+            mode: "0600"
+
+    - name: "Ensure the output directory exists"
+      ansible.builtin.file:
+        path: "{{ output_iso_path | dirname }}"
+        state: directory
+        mode: '0755'
+
+    - name: "Build the custom ISO using mkarchiso"
+      ansible.builtin.command:
+        # We need to run this with sudo, so we use 'become' in the task.
+        # The chdir ensures mkarchiso runs from within the profile directory.
+        cmd: >
+            mkarchiso
+            -v
+            -w {{ build_dir }}/work
+            -o {{ build_dir }}/out
+            .
+      args:
+        chdir: "{{ build_dir }}"
+        creates: "{{ build_dir }}/out/archlinux-*.iso" # check
+      become: true
+
+    - name: "Find the created ISO file"
+      ansible.builtin.find:
+        paths: "{{ build_dir }}/out"
+        patterns: "archlinux-*.iso"
+      register: found_iso
+
+    - name: "Fail if ISO was not found"
+      ansible.builtin.fail:
+        msg: "Could not find the generated ISO file in {{ build_dir }}/out/"
+      when: found_iso.matched == 0
+
+    - name: "Move the created ISO to the final destination"
+      ansible.builtin.copy:
+        src: "{{ found_iso.files[0].path }}"
+        dest: "{{ output_iso_path }}"
+        remote_src: true
+        mode: "0644"
+      when: found_iso.matched > 0
+
+    - name: "Build successful message"
+      ansible.builtin.debug:
+        msg: "Successfully created custom ISO at: {{ output_iso_path }}"
+
+  always:
+    - name: "Clean up the build directory"
+      ansible.builtin.file:
+        path: "{{ build_dir }}"
+        state: absent
+      become: true

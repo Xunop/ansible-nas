@@ -1,0 +1,31 @@
+---
+- name: Start Jellyfin
+  when: item.value.enabled
+  block:
+    - name: Ensure Jellyfin config directory exists
+      ansible.builtin.file:
+        path: "{{ item.value.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Template Jellyfin docker-compose.yml
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ item.value.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      register: jellyfin_compose_result
+
+    - name: Start the Jellyfin service
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: present
+        pull: always
+        recreate: "{{ 'always' if jellyfin_compose_result.changed else 'auto' }}"
+
+- name: Stop Jellyfin
+  when: not item.value.enabled
+  block:
+    - name: Stop Jellyfin
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: absent

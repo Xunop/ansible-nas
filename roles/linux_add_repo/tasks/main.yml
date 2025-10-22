@@ -1,0 +1,23 @@
+---
+- name: "Ensure custom repository configurations are in /etc/pacman.conf"
+  ansible.builtin.blockinfile:
+    path: /etc/pacman.conf
+    state: present
+    marker: "# {mark} ANSIBLE MANAGED BLOCK FOR {{ item.name }}"
+    block: |
+      [{{ item.name }}]
+      {% if item.siglevel is defined %}
+      SigLevel = {{ item.siglevel }}
+      {% endif %}
+      {% for server in item.servers %}
+      Server = {{ server }}
+      {% endfor %}
+  loop: "{{ repositories_to_add }}"
+  notify: Refresh pacman cache
+
+- name: "Import PGP keys for custom repositories"
+  ansible.builtin.include_tasks:
+    file: import_keys.yml
+  loop: "{{ repositories_to_add }}"
+  loop_control:
+    label: "{{ item.name }}"

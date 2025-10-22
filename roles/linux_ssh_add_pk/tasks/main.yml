@@ -1,0 +1,61 @@
+---
+- name: "Fail if public_key_path is not defined"
+  ansible.builtin.fail:
+    msg: "The variable 'public_key_path' must be set to the path of your public key file."
+  when: public_key_path is not defined or public_key_path == ""
+
+- name: "Read public key content from controller"
+  ansible.builtin.slurp:
+    src: "{{ public_key_path }}"
+  register: public_key_content
+  delegate_to: localhost
+
+# Block for operating inside a chroot environment
+- name: "Manage SSH key within a chroot environment"
+  become: true # 'arch-chroot' typically requires root privileges
+  when: chroot_path is defined and chroot_path != ""
+  block:
+    - name: "Ensure .ssh directory exists in chroot"
+      ansible.builtin.shell:
+        # We run as the new user to get permissions right from the start.
+        cmd: "arch-chroot {{ chroot_path }} sudo -u {{ ssh_user_name }} sh -c 'mkdir -p ~/.ssh && chmod 700 ~/.ssh'"
+      changed_when: true
+
+    - name: "Add public key and set permissions in chroot"
+      ansible.builtin.shell:
+        cmd: |
+          KEY_CONTENT="{{ public_key_content.content | b64decode }}"
+          TARGET_FILE="{{ chroot_path }}{{ ssh_user_home }}/.ssh/authorized_keys"
+          # Ensure file exists with correct ownership/permissions before adding the key
+          arch-chroot {{ chroot_path }} sudo -u {{ ssh_user_name }} touch {{ ssh_user_home }}/.ssh/authorized_keys
+          arch-chroot {{ chroot_path }} sudo -u {{ ssh_user_name }} chmod 600 {{ ssh_user_home }}/.ssh/authorized_keys
+          # Add the key only if it doesn't already exist
+          if ! grep -q -F "$KEY_CONTENT" "$TARGET_FILE"; then
+            echo "$KEY_CONTENT" >> "$TARGET_FILE"
+          fi
+      changed_when: true # Simplified for this example
+      no_log: false
+
+# Block for operating on a standard (live) system
+- name: "Manage SSH key on a live system"
+  when: chroot_path is not defined or chroot_path == ""
+  block:
+    - name: Ensure .ssh directory exists
+      ansible.builtin.file:
+        path: "{{ ssh_user_home }}/.ssh"
+        state: directory
+        owner: "{{ ssh_user_name }}"
+        group: "{{ ssh_user_name }}"
+        mode: "0700"
+      become: true
+
+    - name: Add public key for user
+      ansible.builtin.lineinfile:
+        path: "{{ ssh_user_home }}/.ssh/authorized_keys"
+        line: "{{ public_key_content.content | b64decode }}"
+        state: present
+        create: true
+        owner: "{{ ssh_user_name }}"
+        group: "{{ ssh_user_name }}"
+        mode: "0600"
+      become: true

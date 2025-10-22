@@ -1,0 +1,16 @@
+#
+# This file is managed by Ansible.
+# DO NOT EDIT MANUALLY!
+#
+# Last updated on: {{ ansible_date_time.iso8601 }}
+#
+
+# A Record for the main NAS host
+address=/{{ base_domain }}/{{ nas_lan_ip }}
+
+# CNAME Records for services
+{% for service_name, service_config in services.items() %}
+{% if service_config.enabled | default(false) and service_config.hostname is defined %}
+cname={{ service_config.hostname }}.{{ base_domain }},{{ base_domain }}
+{% endif %}
+{% endfor %}

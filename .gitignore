@@ -1,0 +1,49 @@
+# Build directories
+build/*
+.ansible
+.vagrant
+
+# Sensitive files - never commit these
+vault.yml
+*.vault
+inventory/nas/group_vars/all/vault.yml
+
+# Personal configuration files (should use .example versions)
+inventory/nas/group_vars/nas.yml
+#inventory/nas/group_vars/installer.yml
+#inventory/nas/group_vars/linux.yml
+
+# Personal SSH keys and config
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+ssh_config
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Ansible artifacts
+*.retry
+.cache/
+
+# Docker
+.dockerignore
+
+# Backup files
+*.bak
+*.backup

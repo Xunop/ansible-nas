@@ -1,0 +1,21 @@
+---
+- name: "Include installation tasks"
+  ansible.builtin.include_tasks: install.yml
+
+- name: "Include ZFS pool creation tasks"
+  ansible.builtin.include_tasks: pool.yml
+
+- name: "Include ZFS global properties tasks"
+  ansible.builtin.include_tasks: properties.yml
+
+- name: "Include ZFS dataset creation tasks"
+  ansible.builtin.include_tasks: datasets.yml
+
+- name: "Include permission setting tasks"
+  ansible.builtin.include_tasks: permissions.yml
+
+- name: "Include ZFS automount tasks"
+  ansible.builtin.include_tasks: automount.yml
+
+- name: "Include maintenance tasks"
+  ansible.builtin.include_tasks: maintenance.yml

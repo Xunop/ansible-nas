@@ -1,0 +1,4 @@
+---
+# Default source directory for chezmoi.
+# This is where the git repository will be cloned.
+chezmoi_source_dir: ".local/share/chezmoi"

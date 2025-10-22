@@ -1,0 +1,137 @@
+---
+- name: "Generate fstab for the new system"
+  ansible.builtin.command:
+    # Use -U for UUIDs
+    argv:
+      - genfstab
+      - -U
+      - "{{ mount_point }}"
+  register: genfstab_output
+  changed_when: false # The command itself doesn't change the system, the next task does.
+  check_mode: false # This command needs to run to get the output
+
+- name: "Write the generated fstab to the new system's disk"
+  ansible.builtin.copy:
+    content: "{{ genfstab_output.stdout }}"
+    dest: "{{ mount_point }}/etc/fstab"
+    mode: "0644"
+  notify: Reload systemd in chroot
+  # The 'copy' module is idempotent by default. It will only write if content differs.
+  # Its 'changed' status will be used to trigger the handler.
+
+- name: "Append fstab to the new system's /etc/fstab"
+  ansible.builtin.copy:
+    content: "{{ genfstab_output.stdout }}"
+    dest: "{{ mount_point }}/etc/fstab"
+    owner: root
+    group: root
+    mode: '0644'
+
+# All subsequent tasks run inside the chroot
+
+- name: "Set the time zone"
+  ansible.builtin.command:
+    # This block executes commands inside the chrooted environment
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - ln
+      - -sf
+      - "/usr/share/zoneinfo/{{ timezone }}"
+      - /etc/localtime
+  changed_when: true
+
+- name: "Sync hardware clock with system time"
+  ansible.builtin.command:
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - hwclock
+      - --systohc
+  changed_when: true
+
+- name: "Configure localization"
+  block:
+    - name: "Uncomment the desired locale in /etc/locale.gen"
+      ansible.builtin.lineinfile:
+        path: "{{ mount_point }}/etc/locale.gen"
+        regexp: "^#?\\s*({{ locale_lang }} UTF-8)"
+        line: "\\1"
+        state: present
+        backrefs: true # Ensures we uncomment the line, not add a new one
+
+    - name: "Generate the locales"
+      ansible.builtin.command:
+        argv:
+          - arch-chroot
+          - "{{ mount_point }}"
+          - locale-gen
+      changed_when: true
+
+    - name: "Set the system language in locale.conf"
+      ansible.builtin.copy:
+        content: "LANG={{ locale_lang }}"
+        dest: "{{ mount_point }}/etc/locale.conf"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: "Set the console keymap in vconsole.conf"
+      ansible.builtin.copy:
+        content: "KEYMAP={{ keymap }}"
+        dest: "{{ mount_point }}/etc/vconsole.conf"
+        owner: root
+        group: root
+        mode: '0644'
+
+- name: "Configure network"
+  block:
+    - name: "Set the hostname"
+      ansible.builtin.copy:
+        content: "{{ hostname }}"
+        dest: "{{ mount_point }}/etc/hostname"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: "Enable NetworkManager service to start on boot"
+      ansible.builtin.command:
+        argv:
+          - arch-chroot
+          - "{{ mount_point }}"
+          - systemctl
+          - enable
+          - NetworkManager.service
+      changed_when: true
+    # - name: "Enable NetworkManager service to start on boot"
+    #   ansible.builtin.file:
+    #     src: /usr/lib/systemd/system/NetworkManager.service
+    #     path: "{{ mount_point }}/etc/systemd/system/multi-user.target.wants/NetworkManager.service"
+    #     state: link
+    #     force: true
+    #   become: true
+
+# Initramfs is usually generated correctly by pacstrap, so we skip modifying
+# mkinitcpio.conf unless advanced features like LVM/encryption are used.
+# Re-generating it is a good practice to ensure everything is up to date.
+- name: "Re-generate initramfs"
+  ansible.builtin.command:
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - mkinitcpio
+      - -P # The -P preset regenerates all images
+  changed_when: true
+
+- name: "Set the root user's password"
+  ansible.builtin.command:
+    # Use 'chpasswd' which is designed for scripting password changes.
+    # It's more reliable and direct than piping to 'passwd --stdin'.
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - chpasswd
+    # The input is in the format 'username:password'
+    stdin: "root:{{ root_password }}"
+  changed_when: true
+  no_log: true # IMPORTANT: Prevents the password from being logged in Ansible output.

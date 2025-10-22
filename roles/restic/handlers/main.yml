@@ -1,0 +1,6 @@
+---
+- name: Restart Resticprofile Service
+  community.docker.docker_compose_v2:
+    project_src: "{{ resticprofile_config.config_dir }}"
+    state: restarted
+  listen: "Restart Resticprofile Service"

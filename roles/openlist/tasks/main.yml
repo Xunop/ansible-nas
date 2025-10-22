@@ -1,0 +1,62 @@
+---
+- name: Start OpenList
+  when: item.value.enabled
+  block:
+    - name: Ensure OpenList config directories exist
+      ansible.builtin.file:
+        path: "{{ dir }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - "{{ item.value.config_dir }}"
+        - "{{ appdata_dir }}/openlist"
+      loop_control:
+        loop_var: dir
+
+    - name: Template OpenList docker-compose.yml
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ item.value.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      register: openlist_compose_result
+
+    - name: Start the OpenList service
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: present
+        pull: always
+        recreate: "{{ 'always' if openlist_compose_result.changed else 'auto' }}"
+
+    - name: Enable S3 support for OpenList
+      block:
+        - name: Define path to config.json
+          ansible.builtin.set_fact:
+            openlist_config_file: "{{ appdata_dir }}/openlist/config.json"
+
+        - name: Read the existing config.json content
+          ansible.builtin.slurp:
+            src: "{{ openlist_config_file }}"
+          register: openlist_config_raw
+
+        - name: Parse and update the configuration in memory
+          ansible.builtin.set_fact:
+            openlist_config_current: "{{ openlist_config_raw.content | b64decode | from_json }}"
+            openlist_config_desired: >-
+              {{ openlist_config_raw.content | b64decode | from_json |
+              combine({'s3': {'enable': true,'port': 5246}}, recursive=true) }}
+
+        - name: Write the updated configuration back to the file
+          ansible.builtin.copy:
+            content: "{{ openlist_config_desired | to_nice_json }}"
+            dest: "{{ openlist_config_file }}"
+            mode: '0644'
+          when: openlist_config_current != openlist_config_desired
+          notify: Restart OpenList Service
+
+- name: Stop OpenList
+  when: not item.value.enabled
+  block:
+    - name: Stop OpenList
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: absent

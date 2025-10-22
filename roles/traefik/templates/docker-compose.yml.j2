@@ -1,0 +1,32 @@
+#jinja2: lstrip_blocks: True
+services:
+  traefik:
+    image: {{ item.value.image }}
+    container_name: "{{ item.value.container_name }}"
+    restart: {{ item.value.restart_policy | default("unless-stopped") }}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      {% for v in item.value.volumes %}
+      - "{{ v.path }}:{{ v.dest }}{% if v.options is defined %}:{{ v.options }}{% endif %}"
+      {% endfor %}
+    environment:
+
+      {#- "CLOUDFLARE_DNS_API_TOKEN={{ traefik_cf_api_token }}"#}
+
+      - "ALICLOUD_ACCESS_KEY={{ traefik_alidns_api_key }}"
+      - "ALICLOUD_SECRET_KEY={{ traefik_alidns_api_secret }}"
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    labels:
+      - "traefik.enable=true"
+      # Add traefik dashboard router rules, it also use https
+      - "traefik.http.routers.traefik-dashboard.rule=Host(`{{ item.value.hostname }}.{{ base_domain }}`)"
+      - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
+      - "traefik.http.routers.traefik-dashboard.service=api@internal" # point to internal dashboard
+      - "traefik.http.routers.traefik-dashboard.tls.certresolver=letsencrypt" # use letsencrypt resolver to get certificate, defined in the `traefik.yml`
+
+networks:
+  {{ traefik_proxy_network_name }}:
+    external: true

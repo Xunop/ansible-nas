@@ -1,0 +1,36 @@
+---
+# Note: The 'grub' and 'efibootmgr' packages should have been installed
+# by the 'arch_install_02_pacstrap' role already.
+
+- name: "Install GRUB bootloader for UEFI"
+  ansible.builtin.command:
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - grub-install
+      - --target=x86_64-efi
+      # --efi-directory specifies where the ESP is mounted.
+      # In our "ESP as /boot" setup, this is /boot.
+      - --efi-directory=/boot
+      - --bootloader-id={{ bootloader_id }}
+      # --removable can help with portability on some systems, but is optional.
+      # - --removable
+      # Recheck ensures GRUB verifies the installation.
+      - --recheck
+  changed_when: true
+
+- name: "Generate GRUB configuration file"
+  ansible.builtin.command:
+    argv:
+      - arch-chroot
+      - "{{ mount_point }}"
+      - grub-mkconfig
+      - -o
+      # The output path for the config file.
+      - /boot/grub/grub.cfg
+  register: grub_mkconfig_output
+  changed_when: "'error' not in grub_mkconfig_output.stderr"
+
+- name: "Display GRUB config generation output"
+  ansible.builtin.debug:
+    var: grub_mkconfig_output.stdout_lines

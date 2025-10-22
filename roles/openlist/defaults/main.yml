@@ -1,0 +1,17 @@
+---
+# All configuration for the openlist service is expected to be defined
+# in your inventory's `services` dictionary. This role is designed to be
+# called with `with_dict: "{{ services }}"`.
+#
+# services:
+#   openlist:
+#     enabled: true
+#     hostname: "openlist" # for traefik
+#     config_dir: "{{ docker_base_dir }}/openlist"
+#     image: "openlistteam/openlist:latest"
+#     container_name: "openlist"
+#     user_id: 1000
+#     group_id: 1000
+#     port: 5244
+#     umask: "022"
+#     restart_policy: "unless-stopped"

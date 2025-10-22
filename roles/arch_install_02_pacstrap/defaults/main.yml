@@ -1,0 +1,25 @@
+---
+mirror_countries: "CN"
+skip_reflector: false
+pacman_fallback_mirror: https://mirrors.ustc.edu.cn/archlinux
+
+# A list of essential packages to install in addition to the 'base' group.
+# These are highly recommended for a functional system.
+base_packages:
+  - linux-lts         # Use lts kernel
+  - linux-firmware    # Firmware for common hardware
+  # - amd-ucode       # Microcode updates for AMD CPUs (safe to install on Intel)
+  - intel-ucode       # Microcode updates for Intel CPUs (safe to install on AMD)
+  - base-devel        # Essential tools for building packages (e.g., make, gcc)
+  - grub              # The bootloader
+  - efibootmgr        # Required for managing UEFI boot entries with GRUB
+  - networkmanager
+  - openssh
+  - vim
+  - neovim
+  - sudo
+  - man-db            # For viewing man pages
+  - man-pages         # The man pages themselves
+  - texinfo           # For viewing info pages
+  - jq
+  - zsh

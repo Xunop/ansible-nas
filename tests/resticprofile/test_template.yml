@@ -1,0 +1,19 @@
+---
+- name: Test Rescprofile Jinja2 Template
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - test_vars.yml
+
+  tasks:
+    - name: Render the template locally for each item
+      ansible.builtin.template:
+        src: "{{ item }}"
+        dest: "./{{ item | basename | regex_replace('\\.j2$', '') }}"
+        mode: '0755'
+      loop:
+        - ../../roles/restic/templates/profiles.toml.j2
+        - ../../roles/restic/templates/excludes.txt.j2
+        - ../../roles/restic/templates/docker-compose.yml.j2

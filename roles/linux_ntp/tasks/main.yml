@@ -1,0 +1,17 @@
+---
+- name: "Set timezone to {{ timezone }}"
+  community.general.timezone:
+    name: "{{ timezone }}"
+  tags:
+    - configuration
+    - ntp
+
+- name: "Ensure ntpd service is started and enabled"
+  ansible.builtin.systemd:
+    name: ntpd.service
+    state: started
+    enabled: true
+  tags:
+    - configuration
+    - ntp
+    - services

@@ -1,0 +1,25 @@
+---
+- name: "Add public SSH key for user"
+  # Only run this if a public key path has been provided
+  # when: new_public_key_path is defined and new_public_key_path != ""
+  hosts: all
+
+  roles:
+    - linux_ssh_add_pk
+  vars:
+    ssh_user_name: "{{ ansible_user }}"
+    ssh_user_home: "{{ ansible_facts.user_dir }}"
+    # -e "new_public_key_path=~/.ssh/id_ed25519.pub"
+    # public_key_path: "{{ new_public_key_path }}"
+    public_key_path: "~/.ssh/id_rsa.pub"
+
+# - name: "Add public SSH key for user"
+#   hosts: all
+#   gather_facts: false
+#
+#   tasks:
+#     - name: "Ensure SSH public key is present for user {{ ansible_user }}"
+#       ansible.posix.authorized_key:
+#         user: "{{ ansible_user }}"
+#         state: present
+#         key: "{{ lookup('file', '~/.ssh/id_ed25519.pub') }}"

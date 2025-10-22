@@ -1,0 +1,12 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+  listen: "Reload systemd"
+
+- name: Recreate compose project
+  listen: "Recreate compose project"
+  community.docker.docker_compose_v2:
+    project_src: "{{ nfs_server_config.config_dir }}"
+    state: present
+    recreate: "always"

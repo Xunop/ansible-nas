@@ -1,0 +1,11 @@
+---
+- name: "Ensure ZFS datasets exist with correct properties"
+  community.general.zfs:
+    name: "{{ zfs_pool_name }}/{{ item.path }}"
+    state: present
+    extra_zfs_properties: "{{ item.properties | default({}) }}"
+  loop: "{{ zfs_datasets }}"
+  tags:
+    - nas
+    - storage
+    - datasets

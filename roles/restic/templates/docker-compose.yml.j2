@@ -1,0 +1,40 @@
+#jinja2: lstrip_blocks: True
+# This file is managed by Ansible. Do not edit directly.
+
+services:
+  resticprofile:
+    image: "{{ resticprofile_config.image }}"
+    container_name: "{{ resticprofile_config.container_name }}"
+    hostname: "{{ resticprofile_config.hostname }}"
+    restart: always
+    entrypoint: '/bin/sh'
+    command:
+      - '-c'
+      - 'resticprofile schedule --all && crond -f'
+    environment:
+      - TZ={{ resticprofile_config.timezone }}
+
+      {#- PUID={{ resticprofile_config.puid }}#}
+      {#- PGID={{ resticprofile_config.guid }}#}
+
+      - RESTIC_PASSWORD={{ resticprofile_config.resticprofile_repo_password }}
+      - AWS_ACCESS_KEY_ID={{ resticprofile_config.resticprofile_s3_access_key }}
+      - AWS_SECRET_ACCESS_KEY={{ resticprofile_config.resticprofile_s3_secret_key }}
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    volumes:
+      # Mount the config directory (read-only)
+      - "./profiles.toml:/etc/resticprofile/profiles.toml:ro"
+      - "./excludes.txt:/etc/resticprofile/excludes.txt:ro"
+      # Mount the cache directory
+      - "{{ resticprofile_config.cache_dir }}:/cache"
+      # Mount all host paths from ALL profiles to be backed up (read-only)
+      {% for profile in resticprofile_profiles %}
+      {% for path_map in profile.backup_paths %}
+      - "{{ path_map.host }}:{{ path_map.container }}:ro"
+      {% endfor %}
+      {% endfor %}
+
+networks:
+  {{ traefik_proxy_network_name }}:
+    external: true

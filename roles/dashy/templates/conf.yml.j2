@@ -1,0 +1,30 @@
+#jinja2: lstrip_blocks: True
+# This file is managed by Ansible. Do not edit directly.
+
+pageInfo:
+  title: "{{ dashy_page_info.title }}"
+appConfig:
+  theme: "{{ dashy_app_config.theme }}"
+sections:
+{#
+  This is the core logic. It does the following:
+  1. `dict2items`: Converts the services dictionary into a list.
+  2. `selectattr`: Filters the list to only include services where `enabled: true`.
+  3. `rejectattr`: Filters the list to remove the 'dashy' service itself.
+  4. `groupby`: Groups the remaining services by the `dashy_section` key.
+#}
+  {% for section_name, items in services | dict2items | selectattr('value.enabled', 'equalto', true) | rejectattr('key', 'equalto', 'dashy') | groupby('value.dashy_section') %}
+  - name: "{{ section_name }}"
+    items:
+      {% for item in items %}
+      - title: "{{ item.key | capitalize }}"
+        url: "https://{{ item.value.hostname }}.{{ base_domain }}"
+        {% if item.value.description is defined %}
+        description: "{{ item.value.description }}"
+        {% endif %}
+
+        {% if item.value.icon is defined %}
+        icon: "{{ item.value.icon }}"
+        {% endif %}
+      {% endfor %}
+  {% endfor %}

@@ -1,0 +1,38 @@
+---
+- name: Start E-Oasis
+  when: item.value.enabled
+  block:
+    - name: Ensure E-Oasis config directory exists
+      ansible.builtin.file:
+        path: "{{ item.value.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Template E-Oasis conf.toml
+      ansible.builtin.template:
+        src: conf.toml.j2
+        dest: "{{ item.value.config_dir }}/conf.toml"
+        mode: '0644'
+      register: eoasis_conf_result
+
+    - name: Template E-Oasis docker-compose.yml
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ item.value.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      register: eoasis_compose_result
+
+    - name: Start the E-Oasis service
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: present
+        # pull: always
+        recreate: "{{ 'always' if eoasis_conf_result.changed or eoasis_compose_result.changed else 'auto' }}"
+
+- name: Stop E-Oasis
+  when: not item.value.enabled
+  block:
+    - name: Stop E-Oasis
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: absent

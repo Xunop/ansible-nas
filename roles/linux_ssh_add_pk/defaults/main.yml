@@ -1,0 +1,14 @@
+# The user for whom the SSH key will be added.
+# Defaults to the remote user Ansible is connecting with.
+ssh_user_name: "{{ ansible_user }}"
+
+# The user's home directory.
+# Defaults to the home directory of the remote user.
+ssh_user_home: "{{ ansible_facts.user_dir }}"
+
+# Path to the public key file on the Ansible controller machine.
+public_key_path: "" # It's better to make this empty by default and require it to be set.
+
+# Optional: The path to the chroot environment (e.g., /mnt).
+# If this is set, all operations will be performed inside this chroot.
+chroot_path: ""

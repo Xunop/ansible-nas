@@ -1,0 +1,7 @@
+---
+# System configuration variables
+timezone: "Asia/Shanghai"
+locale_lang: "en_US.UTF-8"
+keymap: "us"               # Console keymap, e.g., "de-latin1"
+hostname: "arch-nas"       # The hostname for the new system
+root_password: "arch_nas"  # WARN!!!

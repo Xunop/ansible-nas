@@ -1,0 +1,77 @@
+#jinja2: lstrip_blocks: True
+name: {{ services.immich.project_name }}
+
+services:
+  immich-server:
+    container_name: {{ services.immich.server_container_name }}
+    image: {{ services.immich.server_image }}:${IMMICH_VERSION:-{{ services.immich.version }}}
+    volumes:
+      - ${UPLOAD_LOCATION}:/data
+      - /etc/localtime:/etc/localtime:ro
+      # Mount all the required share paths from the host to the container
+      {% for lib in services.immich.volumes %}
+      - "{{ lib.host }}:{{ lib.container }}:{{ lib.options }}"
+      {% endfor %}
+    env_file:
+      - .env
+    depends_on:
+      - redis
+      - database
+    restart: {{ services.immich.restart_policy }}
+    healthcheck:
+      disable: false
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.immich.rule=Host(`{{ services.immich.hostname }}.{{ base_domain }}`)"
+      - "traefik.http.routers.immich.entrypoints=websecure"
+      - "traefik.http.routers.immich.tls.certresolver=letsencrypt"
+      - "traefik.http.services.immich.loadbalancer.server.port={{ services.immich.server_port }}"
+
+  immich-machine-learning:
+    container_name: {{ services.immich.ml_container_name }}
+    image: {{ services.immich.ml_image }}:${IMMICH_VERSION:-{{ services.immich.version }}}
+    volumes:
+      - {{ services.immich.model_cache_volume_name }}:/cache
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    env_file:
+      - .env
+    restart: {{ services.immich.restart_policy }}
+    healthcheck:
+      disable: false
+
+  redis:
+    container_name: {{ services.immich.redis_container_name }}
+    image: {{ services.immich.redis_image }}
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    healthcheck:
+      test: redis-cli ping || exit 1
+    restart: {{ services.immich.restart_policy }}
+
+  database:
+    container_name: {{ services.immich.postgres_container_name }}
+    image: {{ services.immich.postgres_image }}
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_DB: ${DB_DATABASE_NAME}
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+      {% if services.immich.db_storage_type is defined and services.immich.db_storage_type == 'hdd' %}
+      DB_STORAGE_TYPE: 'HDD'
+      {% endif %}
+    volumes:
+      - ${DB_DATA_LOCATION}:/var/lib/postgresql/data
+    shm_size: {{ services.immich.postgres_shm_size }}
+    restart: {{ services.immich.restart_policy }}
+
+volumes:
+  {{ services.immich.model_cache_volume_name }}:
+
+networks:
+  {{ traefik_proxy_network_name }}:
+    external: true

@@ -1,0 +1,48 @@
+---
+- name: Configure ZFS scrub tasks
+  when: zfs_scrub_enabled
+  tags:
+    - nas
+    - storage
+    - maintenance
+  block:
+    - name: "Validate the zfs_scrub_calendar format using systemd-analyze"
+      ansible.builtin.command:
+        cmd: "systemd-analyze calendar '{{ zfs_scrub_calendar }}'"
+      register: calendar_check_result
+      ignore_errors: true
+      changed_when: false
+      check_mode: false
+
+    - name: "Fail if zfs_scrub_calendar format is invalid"
+      ansible.builtin.fail:
+        msg: |
+          The provided 'zfs_scrub_calendar' value is not a valid systemd calendar expression.
+          Value provided: '{{ zfs_scrub_calendar }}'
+          Error from systemd-analyze:
+          {{ calendar_check_result.stderr }}
+      when: calendar_check_result.rc != 0
+
+    - name: "Create systemd service file for ZFS scrub"
+      ansible.builtin.template:
+        src: zfs-scrub@.service.j2
+        dest: "/etc/systemd/system/zfs-scrub@.service"
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Reload systemd daemon
+
+    - name: "Create systemd timer file for ZFS scrub"
+      ansible.builtin.template:
+        src: zfs-scrub@.timer.j2
+        dest: "/etc/systemd/system/zfs-scrub@{{ zfs_pool_name }}.timer"
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Reload systemd daemon
+
+    - name: "Enable and start the ZFS scrub timer"
+      ansible.builtin.systemd:
+        name: "zfs-scrub@{{ zfs_pool_name }}.timer"
+        state: started
+        enabled: true

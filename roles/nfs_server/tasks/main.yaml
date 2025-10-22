@@ -1,0 +1,57 @@
+- name: Deploy NFS Server via Docker Compose
+  when: nfs_server_config.enabled | default(false)
+  block:
+    - name: Ensure the NFS export root directory exists
+      ansible.builtin.file:
+        path: "{{ nfs_server_config.nfs_export_root }}"
+        state: directory
+        mode: '0755'
+
+    - name: Manage bind mounts for NFS shares
+      ansible.posix.mount:
+        src: "{{ item.path }}"
+        path: "{{ nfs_server_config.nfs_export_root }}/{{ item.dest }}"
+        fstype: none
+        opts: "rbind"
+        state: mounted
+      loop: "{{ nfs_server_config.shares }}"
+      loop_control:
+        label: "{{ item.path }} -> {{ nfs_server_config.nfs_export_root }}/{{ item.dest }}"
+      notify: Reload systemd
+
+    - name: Ensure NFS config directory exists
+      ansible.builtin.file:
+        path: "{{ nfs_server_config.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Ensure share data directories exist on the host
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ nfs_server_config.default_options.user_mapping.anonuid }}"
+        group: "{{ nfs_server_config.default_options.user_mapping.anongid }}"
+        mode: '0775'
+      loop: "{{ nfs_server_config.shares }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: Template the exports file into the config directory
+      ansible.builtin.template:
+        src: exports.j2
+        dest: "{{ nfs_server_config.config_dir }}/exports"
+        mode: '0644'
+      notify: Recreate compose project
+
+    - name: Template the docker-compose.yml file into the config directory
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ nfs_server_config.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      notify: Recreate compose project
+
+    - name: Ensure the NFS service is up and running via Docker Compose
+      community.docker.docker_compose_v2:
+        project_src: "{{ nfs_server_config.config_dir }}"
+        state: present
+        remove_orphans: true

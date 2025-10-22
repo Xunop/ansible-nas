@@ -1,0 +1,20 @@
+# =============================================================================
+# STAGE 1: INSTALLER
+# Connect to a temporary virtual machine running in a Live ISO environment
+# =============================================================================
+[installer]
+nas-installer ansible_host=192.168.1.193
+
+# =============================================================================
+# STAGE 2 & 3: CONFIGURED SYSTEM
+# Connect to an installed NAS system running on a hard drive
+# =============================================================================
+[nas]
+nas-server ansible_host=192.168.1.194 ansible_user=nas
+
+# The linux group include nas group
+[linux:children]
+nas
+
+[openwrt]
+router ansible_host=192.168.1.1 ansible_user=root

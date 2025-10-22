@@ -1,0 +1,6 @@
+---
+- name: Restart dnsmasq
+  community.general.openwrt_init:
+    name: dnsmasq
+    state: restarted
+  listen: "Restart dnsmasq"

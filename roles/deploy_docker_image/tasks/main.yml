@@ -1,0 +1,39 @@
+---
+- name: Build Docker image on localhost
+  community.docker.docker_image:
+    name: "{{ full_image_name }}"
+    build:
+      path: "{{ dockerfile_build_context }}"
+    source: build
+    state: present
+  delegate_to: localhost
+
+- name: Save Docker image to a tar archive on localhost
+  community.docker.docker_image_save:
+    name: "{{ full_image_name }}"
+    dest: "{{ image_archive_path }}"
+  delegate_to: localhost
+
+- name: Copy the image archive to the remote host
+  ansible.builtin.copy:
+    src: "{{ image_archive_path }}"
+    dest: "{{ image_archive_path }}"
+    mode: '0644'
+
+- name: Load Docker image from the archive on the remote host
+  community.docker.docker_image:
+    name: "{{ full_image_name }}"
+    load_path: "{{ image_archive_path }}"
+    source: load
+    state: present
+
+- name: Clean up the archive on the remote host
+  ansible.builtin.file:
+    path: "{{ image_archive_path }}"
+    state: absent
+
+- name: Clean up the archive on localhost
+  ansible.builtin.file:
+    path: "{{ image_archive_path }}"
+    state: absent
+  delegate_to: localhost

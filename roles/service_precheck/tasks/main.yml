@@ -1,0 +1,11 @@
+---
+- name: Ensure Python requests library is installed (for Docker modules)
+  ansible.builtin.pacman:
+    name: python-requests
+    state: present
+    update_cache: true
+
+- name: Ensure shared Docker network '{{ traefik_proxy_network_name }}' exists
+  community.docker.docker_network:
+    name: "{{ traefik_proxy_network_name }}"
+    state: present

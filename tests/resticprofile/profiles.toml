@@ -1,0 +1,41 @@
+# This file is managed by Ansible. Do not edit directly.
+
+[global]
+  scheduler = "crond"
+[global.restic]
+# Use the mounted cache directory for all operations
+cache-dir = "/cache"
+# Automatically remove old cache directories
+cleanup-cache = true
+
+# Read exclusion patterns from one or more files
+exclude-file = [
+  "/config/global-excludes.txt"
+]
+
+[profile.daily]
+# Backup schedule (cron syntax)
+schedule = "*-*-* 00:03:00" # Run daily at 3:00 AM
+repository = "s3:http://172.20.0.2/temp"
+sources = [
+"/backups/storage"
+]
+[profile.daily.restic]
+# Use --one-file-system to avoid crossing filesystem boundaries (e.g., into network mounts)
+one-file-system = true
+# Exclude common cache directories to save space
+exclude-caches = true
+
+[profile.prune]
+# Prune schedule (cron syntax)
+schedule = "*-*-* 00:05:00" # Run weekly on Sunday at 5:00 AM
+repository = "s3:http://172.20.0.2/temp"
+# This profile only runs the 'forget' and 'prune' commands
+command = "prune"
+[profile.prune.restic]
+# --keep policies for forget command
+keep-daily = 7
+keep-weekly = 4
+keep-monthly = 12
+keep-yearly = 3
+

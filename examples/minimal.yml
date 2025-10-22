@@ -1,0 +1,83 @@
+# Minimal NAS Configuration Example
+# Copy this to inventory/nas/group_vars/nas.yml for a basic NAS setup
+
+# ZFS Pool Configuration - IMPORTANT: Update disk paths
+zfs_pool_name: "storage"
+zfs_pool_disks:
+  - "/dev/sda"  # Change to your actual disk
+  - "/dev/sdb"  # Change to your actual disk
+zfs_pool_raid_level: "mirror"
+
+# Basic dataset structure
+zfs_datasets:
+  - path: data
+    properties:
+      compression: "lz4"
+  - path: backups
+    properties:
+      compression: "lz4"
+
+# Network settings - IMPORTANT: Update for your network
+nas_lan_ip: "192.168.1.100"
+base_domain: "example.com"
+
+# File sharing
+samba_server_config:
+  enabled: true
+  users:
+    - name: "nasuser"  # Change to your preferred username
+      password: "{{ vault_samba_password }}"
+  shares:
+    - name: "Data"
+      path: "/storage/data"
+      read_only: "no"
+      users: "nasuser"
+    - name: "Backups"
+      path: "/storage/backups"
+      read_only: "no"
+      users: "nasuser"
+
+nfs_server_config:
+  enabled: true
+  shares:
+    - path: "/storage/data"
+      clients: "192.168.1.0/24"  # Update to your network
+  default_clients: "192.168.1.0/24"  # Update to your network
+
+# Minimal services - no media services for minimal setup
+services:
+  traefik:
+    enabled: false  # Disable for minimal setup
+  openlist:
+    enabled: true
+    hostname: "files"
+  dashy:
+    enabled: false
+  jellyfin:
+    enabled: false
+  immich:
+    enabled: false
+  eoasis:
+    enabled: false
+
+# Backup configuration
+resticprofile_config:
+  enabled: true
+  s3_server: "your-s3-server.com"
+  s3_bucket: "nas-backups"
+  resticprofile_repo_password: "{{ vault_resticprofile_repo_password }}"
+  resticprofile_s3_access_key: "{{ vault_resticprofile_s3_access_key }}"
+  resticprofile_s3_secret_key: "{{ vault_resticprofile_s3_secret_key }}"
+
+# Simple backup profile
+resticprofile_profiles:
+  - name: "data"
+    repository_path: "data"
+    schedule: "daily"
+    backup_paths:
+      - host: "/storage/data"
+        container: "/source/data"
+    retention:
+      daily: 7
+      weekly: 4
+      monthly: 3

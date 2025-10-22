@@ -1,0 +1,6 @@
+---
+- name: Restart Dashy Service
+  community.docker.docker_compose_v2:
+    project_src: "{{ item.value.config_dir }}"
+    state: restarted
+  listen: "Restart Dashy Service"

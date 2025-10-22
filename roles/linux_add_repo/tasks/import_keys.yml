@@ -1,0 +1,18 @@
+---
+- name: "Install keyring package for {{ item.name }}"
+  ansible.builtin.pacman:
+    name: "{{ item.keyring_package }}"
+    state: present
+    update_cache: true
+  when: item.keyring_package is defined and item.keyring_package != ""
+  notify: Refresh pacman cache
+
+- name: "Receive and locally sign PGP key for {{ item.name }}"
+  community.general.pacman_key:
+    id: "{{ item.key_id }}"
+    keyserver: "{{ item.keyserver | default('keyserver.ubuntu.com') }}"
+    state: present
+  when: item.key_id is defined and item.key_id != ""
+  register: pacman_key_result
+  changed_when: pacman_key_result.changed
+  notify: Refresh pacman cache

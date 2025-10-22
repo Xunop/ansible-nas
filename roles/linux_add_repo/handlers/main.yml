@@ -1,0 +1,11 @@
+---
+- name: "Refresh pacman cache"
+  ansible.builtin.pacman:
+    update_cache: true
+  listen: "Refresh pacman cache"
+
+- name: "Show reflector output"
+  ansible.builtin.debug:
+    var: reflector_status
+  when: reflector_status.changed or reflector_status.failed
+  listen: "Show reflector output"

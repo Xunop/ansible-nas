@@ -1,0 +1,26 @@
+---
+- name: "Disable root login over SSH"
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PermitRootLogin'
+    line: 'PermitRootLogin no'
+    state: present
+    validate: 'sshd -t -f %s'
+  notify: Restart sshd
+  tags:
+    - configuration
+    - security
+    - sshd
+
+- name: "Disable password authentication over SSH"
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PasswordAuthentication'
+    line: 'PasswordAuthentication no'
+    state: present
+    validate: 'sshd -t -f %s'
+  notify: Restart sshd
+  tags:
+    - configuration
+    - security
+    - sshd

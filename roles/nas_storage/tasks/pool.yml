@@ -1,0 +1,103 @@
+---
+- name: "Check if ZFS pool '{{ zfs_pool_name }}' already exists"
+  ansible.builtin.command: "zpool status {{ zfs_pool_name }}"
+  register: zpool_status
+  failed_when: false
+  changed_when: false
+  tags:
+    - nas
+    - storage
+
+- name: "Set RAID level minimum disk counts"
+  ansible.builtin.set_fact:
+    zfs_raid_min_disks:
+      mirror: 2
+      raidz: 2   # raidz is an alias for raidz1
+      raidz1: 2
+      raidz2: 3
+      raidz3: 4
+  when: zpool_status.rc != 0
+  tags:
+    - nas
+    - storage
+
+- name: "Validate disk count for the selected RAID level"
+  ansible.builtin.assert:
+    that:
+      - zfs_pool_disks | length >= zfs_raid_min_disks[zfs_pool_raid_level]
+    fail_msg: >
+      RAID level '{{ zfs_pool_raid_level }}' requires at least
+      {{ zfs_raid_min_disks[zfs_pool_raid_level] }} disks, but
+      only {{ zfs_pool_disks | length }} were provided.
+    quiet: true
+  # This check only runs if the raid level is defined in our map.
+  # A simple stripe (blank raid_level) will be skipped, which is correct.
+  when:
+    - zpool_status.rc != 0
+    - zfs_pool_disks is defined
+    - zfs_pool_disks | length > 0
+    - zfs_pool_raid_level in zfs_raid_min_disks
+  tags:
+    - nas
+    - storage
+
+- name: "Check for existing filesystems or ZFS membership on target disks"
+  ansible.builtin.command: "lsblk --noheadings --output FSTYPE {{ item }}"
+  register: disk_fs_check
+  loop: "{{ zfs_pool_disks }}"
+  changed_when: false
+  # This check will pass if stdout is empty (good) and fail if lsblk fails for other reasons.
+  when: zpool_status.rc != 0
+  tags:
+    - nas
+    - storage
+
+- name: "Fail if any target disks are already in use"
+  ansible.builtin.fail:
+    msg: >
+      One or more specified disks already have a filesystem or are part of a pool.
+      Offending disk is '{{ item.item }}' with filesystem type '{{ item.stdout }}'.
+      Halting to prevent data loss.
+  # The condition checks if any of the results from the previous loop had non-empty stdout
+  when:
+    - zpool_status.rc != 0
+    - item.stdout | length > 0
+  loop: "{{ disk_fs_check.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  tags:
+    - nas
+    - storage
+
+- name: "Create ZFS pool '{{ zfs_pool_name }}' if it does not exist"
+  ansible.builtin.command: >
+    zpool create
+    -o ashift=12
+    -O mountpoint=none
+    -O compression={{ zfs_pool_global_properties.compression | default('off') }}
+    -O atime={{ zfs_pool_global_properties.atime | default('on') }}
+    -O xattr={{ zfs_pool_global_properties.xattr | default('on') }}
+    -O acltype={{ zfs_pool_global_properties.acltype | default('off') }}
+    {{ zfs_pool_name }}
+    {{ zfs_pool_raid_level | default('') }}
+    {{ zfs_pool_disks | join(' ') }}
+  when:
+    # Only run if the pool does not exist AND there are disks specified.
+    - zpool_status.rc != 0
+    - zfs_pool_disks is defined
+    - zfs_pool_disks | length > 0
+  changed_when: true
+  tags:
+    - nas
+    - storage
+
+- name: "Set root mountpoint for the pool"
+  community.general.zfs:
+    name: "{{ zfs_pool_name }}"
+    state: present
+    extra_zfs_properties:
+      mountpoint: "/{{ zfs_pool_name }}"
+  # This task is idempotent and will run regardless, ensuring the mountpoint is correct.
+  tags:
+    - nas
+    - storage

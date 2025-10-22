@@ -1,0 +1,40 @@
+# Abount DNS Challenge config, see https://doc.traefik.io/traefik/v3.0/user-guides/docker-compose/acme-dns/
+---
+- name: Ensure Traefik project directories exist
+  ansible.builtin.file:
+    path: "{{ dir }}"
+    state: directory
+    mode: '0755'
+    owner: "{{ nas_owner_name }}"
+    group: "{{ nas_owner_name }}"
+  loop:
+    - "{{ item.value.config_dir }}"
+    - "{{ item.value.config_dir }}/data"
+    - "{{ item.value.config_dir }}/logs"
+  loop_control:
+    loop_var: dir
+
+- name: Create acme.json for Let's Encrypt certificates with strict permissions
+  ansible.builtin.file:
+    path: "{{ item.value.config_dir }}/data/acme.json"
+    state: touch
+    mode: '0600' # Let's Encrypt need
+
+- name: Template static Traefik configuration
+  ansible.builtin.template:
+    src: traefik.yml.j2
+    dest: "{{ item.value.config_dir }}/data/traefik.yml"
+    mode: '0644'
+
+- name: Template Traefik docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ item.value.config_dir }}/docker-compose.yml"
+    mode: '0644'
+  notify: Restart Traefik Service
+
+- name: Start the Traefik service
+  community.docker.docker_compose_v2:
+    project_src: "{{ item.value.config_dir }}"
+    state: present
+    pull: always

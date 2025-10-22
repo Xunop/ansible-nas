@@ -1,0 +1,14 @@
+nas_lan_ip: "192.168.1.194"
+base_domain: "home.lab"
+
+# Service List
+enabled_services: []
+  # - name: portainer
+  #   hostname: "portainer"
+  #   enabled: true
+  # - name: jellyfin
+  #   hostname: "jellyfin" # jellyfin.home.lab
+  #   enabled: true
+  # - name: adguard
+  #   hostname: "adguard"
+  #   enabled: false

@@ -1,0 +1,10 @@
+---
+- name: "Set global properties on ZFS pool '{{ zfs_pool_name }}'"
+  community.general.zfs:
+    name: "{{ zfs_pool_name }}"
+    state: present
+    extra_zfs_properties: "{{ zfs_pool_global_properties }}"
+  tags:
+    - nas
+    - storage
+    - properties

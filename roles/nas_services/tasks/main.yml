@@ -1,0 +1,20 @@
+---
+- name: "Ensure Docker service is started and enabled"
+  ansible.builtin.systemd:
+    name: docker.service
+    state: started
+    enabled: true
+  tags:
+    - nas
+    - services
+    - docker
+
+- name: "Add user {{ ansible_user }} to the docker group"
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    groups: docker
+    append: true
+  tags:
+    - nas
+    - services
+    - docker

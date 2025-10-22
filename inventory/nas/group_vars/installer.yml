@@ -1,0 +1,89 @@
+---
+# ==========================================================
+# ==         MAIN CONFIGURATION FOR ARCH LINUX INSTALL    ==
+# ==========================================================
+# This file contains all non-sensitive variables for the installation.
+
+# --- Ansible magic variable ---
+ansible_user: "root"
+
+# ansible_become: true
+# ansible_become_method: "sudo"
+
+# These settings are highly recommended for connecting to temporary,
+# dynamically created machines.
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+
+# Tell Ansible to use the python interpreter available in the Live CD.
+ansible_python_interpreter: "/usr/bin/python"
+
+# --- Disk & Partitioning (used by arch_install_01_disk) ---
+# WARNING: The disk you specify here will be COMPLETELY WIPED.
+# Use `lsblk` in the live environment to confirm the correct disk name.
+target_disk: "REPLACE_IT" # Example for KVM/QEMU. Could be /dev/sda, /dev/nvme0n1, etc.
+
+# Partition sizes. Use G for Gigabytes, M for Megabytes.
+# The boot partition should be at least 512M. 1G is safer for future kernels.
+boot_partition_size: "1025MiB"
+# Size for the root partition. "0" means it will use all remaining space.
+root_partition_size: "0"
+
+# --- Base System & Packages (used by arch_install_02_pacstrap) ---
+# A list of countries to use for generating the mirrorlist with reflector.
+# Choose countries geographically close to you for best performance.
+# See `reflector --list-countries` for a full list.
+mirror_countries: "CN"
+skip_reflector: false
+# If `reflector` run failed, it will fallback to this mirror, it only run when `skip_reflector` is false
+pacman_fallback_mirror: https://mirrors.ustc.edu.cn/archlinux
+
+# Essential packages to be installed by pacstrap.
+base_packages:
+  - base
+  - linux-lts         # Use lts kernel
+  - linux-firmware    # Firmware for common hardware
+  # - amd-ucode       # Microcode updates for AMD CPUs (safe to install on Intel)
+  - intel-ucode       # Microcode updates for Intel CPUs (safe to install on AMD)
+  - grub              # The bootloader
+  - efibootmgr        # Required for managing UEFI boot entries with GRUB
+  - python
+  - networkmanager
+  - openssh
+  - vim
+  - neovim
+  - sudo
+  - zsh # The new user will be use zsh as shell
+
+# --- System Configuration (used by arch_install_03_system_config) ---
+# Find your timezone in /usr/share/zoneinfo/
+timezone: "Asia/Shanghai"
+
+# The system language. Make sure it ends with .UTF-8
+locale_lang: "en_US.UTF-8"
+
+# Console keyboard layout.
+keymap: "us" # Example: "de-latin1"
+
+# The hostname for your new machine.
+hostname: "arch-nas"
+
+
+# --- Bootloader (used by arch_install_04_bootloader) ---
+# The ID that will appear in your UEFI boot menu.
+bootloader_id: "ArchLinux"
+
+
+# --- User Setup (used by arch_install_05_user_setup) ---
+# The username for your day-to-day user account.
+new_user_name: "nas"
+
+# Groups for the new user. 'wheel' is essential for sudo access.
+# 'storage,power' are useful for desktop environments.
+new_user_groups: "wheel,storage,power"
+
+# The default shell for the new user.
+new_user_shell: "/bin/zsh"
+
+# Enable the SSH daemon to start on boot for remote access.
+enable_ssh: true
+new_user_public_key_path: "~/.ssh/id_ed25519.pub"

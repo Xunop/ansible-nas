@@ -1,0 +1,6 @@
+[Unit]
+Description=ZFS Scrub for %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/zpool scrub %i

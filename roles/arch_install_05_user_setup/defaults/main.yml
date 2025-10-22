@@ -1,0 +1,12 @@
+---
+# New user account configuration
+new_user_name: "nas"
+# It's highly recommended to use a pre-hashed password here.
+# Generate one with: python -c 'import crypt; print(crypt.crypt("your_password_here", crypt.METHOD_SHA512))'
+new_user_password: "arch_nas"
+new_user_groups: "wheel,storage,power" # 'wheel' is crucial for sudo access
+new_user_shell: "/bin/zsh"
+
+# Enable SSH daemon to start on boot
+enable_ssh: true
+new_user_public_key_path: "~/.ssh/id_ed25519.pub"

@@ -1,0 +1,49 @@
+# resticprofile config
+resticprofile_config:
+  # Enable the backup service for hosts in this group
+  enabled: true
+
+  # Base directory for configuration on the target host
+  config_dir: "./storage/container/resticprofile"
+  # Base directory for the restic cache on the target host
+  cache_dir: "./storage/container/resticprofile/cache"
+
+  # Docker container settings
+  image: "creativeprojects/resticprofile:latest"
+  container_name: "resticprofile_backup"
+  hostname: "{{ inventory_hostname }}" # Use the Ansible inventory hostname for snapshots
+  timezone: "{{ timezone }}"
+  # puid: "1000" # Will be override in playbooks
+  # guid: "1000"
+
+  # S3 backend settings. Secrets are stored in the vault.
+  s3_server: "172.20.0.2" # e.g., s3.us-west-004.backblazeb2.com
+  s3_bucket: "temp"
+  s3_repo_path: "s3:http://{{ resticprofile_config.s3_server }}/{{ resticprofile_config.s3_bucket }}"
+  # NOTE: These are example values - use ansible-vault to encrypt your actual values
+  # ansible-vault encrypt_string --ask-vault-pass "YOUR_REPO_PASSWORD" --name "vault_resticprofile_repo_password"
+  vault_resticprofile_repo_password: "EXAMPLE_REPO_PASSWORD_CHANGE_ME"
+
+  # ansible-vault encrypt_string --ask-vault-pass "YOUR_S3_ACCESS_KEY" --name "vault_resticprofile_s3_access_key"
+  vault_resticprofile_s3_access_key: "EXAMPLE_ACCESS_KEY_CHANGE_ME"
+
+  # ansible-vault encrypt_string --ask-vault-pass "YOUR_S3_SECRET_KEY" --name "vault_resticprofile_s3_secret_key"
+  vault_resticprofile_s3_secret_key: "EXAMPLE_SECRET_KEY_CHANGE_ME"
+
+  # Dynamic Backup Paths
+  # These paths on the host will be mounted into the backup container.
+  # The key is the path on the host, the value is the mount point inside the container.
+  # We are backing up the entire ZFS pool and the container config directory.
+  backup_paths:
+    "/{{ zfs_pool_name }}": "/backups/storage"
+    # "{{ container_base_dir }}": "/backups/container_configs" # This is inside /storage, so it's already included.
+
+  # Restic's --keep policy for the prune job
+  prune_keep_policy:
+    daily: 7
+    weekly: 4
+    monthly: 12
+    yearly: 3
+
+  # Restic global settings
+  cleanup_cache: true

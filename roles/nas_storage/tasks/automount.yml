@@ -1,0 +1,77 @@
+---
+- name: "Configure ZFS automount on boot using zfs-mount-generator"
+  tags:
+    - nas
+    - storage
+    - automount
+  block:
+    - name: "Ensure zfs-import-cache service is disabled to avoid conflicts"
+      # This service is mutually exclusive with zfs-import-scan.service.
+      # We disable it to ensure the modern 'scan' method is used.
+      # We ignore errors in case the service unit does not exist on the system.
+      ansible.builtin.systemd:
+        name: zfs-import-cache.service
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: "Ensure ZFS pool cache file is removed to allow zfs-import-scan to work"
+      # The zfs-import-scan.service has a condition (ConditionFileNotEmpty=!/etc/zfs/zpool.cache)
+      # that prevents it from starting if this cache file exists and is not empty.
+      # This task ensures that condition is met.
+      ansible.builtin.file:
+        path: /etc/zfs/zpool.cache
+        state: absent
+
+    - name: "Enable ZFS import scan service for robust pool discovery"
+      # This service scans block devices on boot to find and import ZFS pools.
+      # It is the recommended method when the root filesystem is not on ZFS.
+      ansible.builtin.systemd:
+        name: zfs-import-scan.service
+        enabled: true
+
+    - name: "Enable and start ZFS target"
+      ansible.builtin.systemd:
+        name: zfs.target
+        state: started
+        enabled: true
+
+    - name: "Enable and start ZFS event daemon (zed)"
+      ansible.builtin.systemd:
+        name: zfs-zed.service
+        state: started
+        enabled: true
+
+    - name: "Ensure zfs-list.cache directory exists"
+      ansible.builtin.file:
+        path: /etc/zfs/zfs-list.cache
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: "Create cache file to enable zed tracking for the pool"
+      ansible.builtin.file:
+        path: "/etc/zfs/zfs-list.cache/{{ zfs_pool_name }}"
+        state: touch
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: "Check if the pool cache file is empty"
+      ansible.builtin.stat:
+        path: "/etc/zfs/zfs-list.cache/{{ zfs_pool_name }}"
+      register: cache_file_stat
+
+    - name: "Trigger ZFS event to populate cache file if it is empty"
+      when: cache_file_stat.stat.size == 0
+      block:
+        - name: "Temporarily change a ZFS property to trigger event"
+          # Toggling 'atime' is a safe, low-impact operation. We will toggle it to the
+          # opposite of the desired state and then immediately set it back.
+          ansible.builtin.command: "zfs set atime={{ 'on' if zfs_pool_global_properties.atime == 'off' else 'off' }} {{ zfs_pool_name }}"
+          changed_when: true
+
+        - name: "Revert ZFS property to its defined state, populating the cache"
+          ansible.builtin.command: "zfs set atime={{ zfs_pool_global_properties.atime }} {{ zfs_pool_name }}"
+          changed_when: true

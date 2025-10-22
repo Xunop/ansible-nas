@@ -1,0 +1,38 @@
+---
+- name: Start Dashy
+  when: item.value.enabled
+  block:
+    - name: Ensure Dashy config directory exists
+      ansible.builtin.file:
+        path: "{{ item.value.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Template Dashy conf.yml
+      ansible.builtin.template:
+        src: conf.yml.j2
+        dest: "{{ item.value.config_dir }}/conf.yml"
+        mode: '0644'
+      register: dashy_conf_result
+
+    - name: Template Dashy docker-compose.yml
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ item.value.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      register: dashy_compose_result
+
+    - name: Start the Dashy service
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: present
+        pull: always
+        recreate: "{{ 'always' if dashy_conf_result.changed or dashy_compose_result.changed else 'auto' }}"
+
+- name: Stop Dashy
+  when: not item.value.enabled
+  block:
+    - name: Stop Dashy
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: absent

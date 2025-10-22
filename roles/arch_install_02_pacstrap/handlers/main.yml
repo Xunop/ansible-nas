@@ -1,0 +1,6 @@
+---
+- name: "Show reflector output"
+  ansible.builtin.debug:
+    var: reflector_status
+  when: reflector_status.changed or reflector_status.failed
+  listen: "Show reflector output"

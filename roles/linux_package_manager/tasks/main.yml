@@ -1,0 +1,61 @@
+---
+- name: Configure Pacman mirrorlist
+  when: not skip_reflector
+  block:
+    - name: "Install reflector to optimize mirrorlist"
+      ansible.builtin.package:
+        name: reflector
+        state: present
+        update_cache: true
+
+    - name: "Optimize mirrorlist for faster downloads (Primary Method)"
+      ansible.builtin.command:
+        cmd: "reflector --country {{ mirror_countries }} --protocol https --latest 20 --sort rate --save /etc/pacman.d/mirrorlist"
+      register: reflector_status
+      retries: 3
+      delay: 15
+      until: reflector_status.rc == 0 or 'No mirrors found' in reflector_status.stderr
+      changed_when: "'No mirrors found' not in reflector_status.stderr"
+      failed_when:
+        - reflector_status.rc != 0
+        - "'No mirrors found' not in reflector_status.stderr"
+      notify: "Show reflector output"
+
+  rescue:
+    - name: "CRITICAL: Reflector failed, setting a fallback mirror."
+      ansible.builtin.debug:
+        msg: "The reflector command failed. Overwriting /etc/pacman.d/mirrorlist with a reliable fallback mirror (mirrors.ustc.edu.cn)."
+
+    - name: "Set fallback mirrorlist by overwriting the file"
+      ansible.builtin.copy:
+        dest: /etc/pacman.d/mirrorlist
+        content: |
+          ##
+          ## Fallback mirror configured by Ansible because reflector failed.
+          ##
+          Server = {{ pacman_fallback_mirror | default('https://mirrors.ustc.edu.cn/archlinux') }}/$repo/os/$arch
+        owner: root
+        group: root
+        mode: '0644'
+        force: true
+
+- name: "Ensure common packages are installed"
+  ansible.builtin.pacman:
+    name: "{{ common_packages }}"
+    state: present
+    update_cache: true
+  register: pacman_result
+  # until: pacman_result is success # Retry if pacman lock is held
+  # retries: 5
+  # delay: 10
+  tags:
+    - packages
+
+# - name: "Enable NetworkManager service"
+#   ansible.builtin.systemd:
+#     name: NetworkManager.service
+#     state: started
+#     enabled: true
+#   tags:
+#     - services
+#     - network

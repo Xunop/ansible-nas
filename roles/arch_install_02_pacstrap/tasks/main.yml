@@ -1,0 +1,88 @@
+---
+# - name: "Optimize mirrorlist for faster downloads"
+#   ansible.builtin.command:
+#     # Get the 20 most recently synced HTTPS mirrors from china,
+#     # sort them by speed, and save the result.
+#     cmd: "reflector --country {{ mirror_countries }} --protocol https --latest 20 --sort rate --save /etc/pacman.d/mirrorlist"
+#   register: reflector_status
+#   retries: 5 # Maximum number of retries before giving up.
+#   delay: 15  # Wait 15 seconds between each retry.
+#   until: reflector_status.rc == 0 or 'No mirrors found' in reflector_status.stderr
+#   changed_when: "'No mirrors found' not in reflector_status.stderr"
+#   failed_when:
+#     - reflector_status.rc != 0
+#     - "'No mirrors found' not in reflector_status.stderr"
+#   notify: "Show reflector output" # Notify handler to show output only on change/failure
+#   when: not skip_reflector
+
+- name: Configure Pacman mirrorlist
+  when: not skip_reflector
+  block:
+    - name: "Install reflector to optimize mirrorlist"
+      ansible.builtin.package:
+        name: reflector
+        state: present
+        update_cache: true
+
+    - name: "Optimize mirrorlist for faster downloads (Primary Method)"
+      ansible.builtin.command:
+        cmd: "reflector --country {{ mirror_countries }} --protocol https --latest 20 --sort rate --save /etc/pacman.d/mirrorlist"
+      register: reflector_status
+      retries: 3
+      delay: 15
+      until: reflector_status.rc == 0 or 'No mirrors found' in reflector_status.stderr
+      changed_when: "'No mirrors found' not in reflector_status.stderr"
+      failed_when:
+        - reflector_status.rc != 0
+        - "'No mirrors found' not in reflector_status.stderr"
+      notify: "Show reflector output"
+
+  rescue:
+    - name: "CRITICAL: Reflector failed, setting a fallback mirror."
+      ansible.builtin.debug:
+        msg: "The reflector command failed. Overwriting /etc/pacman.d/mirrorlist with a reliable fallback mirror (mirrors.ustc.edu.cn)."
+
+    - name: "Set fallback mirrorlist by overwriting the file"
+      ansible.builtin.copy:
+        dest: /etc/pacman.d/mirrorlist
+        content: |
+          ##
+          ## Fallback mirror configured by Ansible because reflector failed.
+          ##
+          Server = {{ pacman_fallback_mirror | default('https://mirrors.ustc.edu.cn/archlinux') }}/$repo/os/$arch
+        owner: root
+        group: root
+        mode: '0644'
+        force: true
+
+- name: "Check if base system and essential packages are already installed"
+  ansible.builtin.command:
+    # We use arch-chroot to run pacman inside the new system.
+    # 'pacman -Q' checks for installed packages. It will fail (rc!=0) if any package is not found.
+    # NOTE: 'base' is a group, not a package. We check for 'bash' as a proxy for the base install.
+    argv: "{{ ['arch-chroot', mount_point, 'pacman', '-Q'] + ['bash'] + base_packages }}"
+  register: packages_check
+  # This task is a check, it never changes the system.
+  changed_when: false
+  # We EXPECT this command to fail if packages are not installed.
+  # This prevents the playbook from stopping.
+  failed_when: false
+
+- name: "Install base system and essential packages with pacstrap"
+  ansible.builtin.command:
+    argv: "{{ ['pacstrap', '-K', mount_point, 'base'] + base_packages }}"
+  args:
+    chdir: /
+  register: pacstrap_output
+  # This task is long, async is good.
+  async: 1800
+  poll: 10
+  # The task is considered "changed" if it runs and succeeds.
+  changed_when: pacstrap_output.rc == 0
+  # Only run this task if the previous check failed (rc != 0),
+  # which means some packages were missing.
+  when: packages_check.rc != 0
+
+- name: "Display pacstrap output"
+  ansible.builtin.debug:
+    var: pacstrap_output.stdout_lines

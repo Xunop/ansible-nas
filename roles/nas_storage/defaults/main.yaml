@@ -1,0 +1,59 @@
+zfs_packages:
+  Debian: ["zfsutils-linux"]
+  Archlinux: ["archzfs-linux-lts", "zfs-utils"]
+  RedHat: ["zfs"]
+
+# --- ZFS Pool Configuration ---
+# Name of the ZFS pool to be created
+zfs_pool_name: "storage"
+
+# Disks to be used for creating the pool
+zfs_pool_disks: []
+  # - "/dev/vdb"
+  # - "/dev/vdc"
+
+# RAID level for the pool (e.g., "mirror", "raidz1", "raidz2")
+zfs_pool_raid_level: "mirror"
+
+# --- ZFS Properties ---
+# Global properties applied to the pool root, inherited by all child datasets
+zfs_pool_global_properties:
+  compression: "lz4"
+  atime: "off"
+  xattr: "sa"
+  acltype: "posixacl"
+
+# --- ZFS Dataset Structure ---
+# Define the datasets to be created and their specific properties
+# 'path' is relative to the pool root
+# 'properties' is an optional dictionary to override global/parent properties
+zfs_datasets: []
+  # - path: media
+  #   properties:
+  #     recordsize: "1M" # Optimized for large files (movies, TV shows)
+  # - path: media/movies
+  # - path: media/tvshows
+  # - path: media/music
+  # - path: media/photos
+  # - path: backups
+  # - path: backups/workstation
+  # - path: backups/laptop
+  # - path: container
+  # - path: container/docker
+  # - path: container/jellyfin
+  # - path: vms
+  #   properties:
+  #     recordsize: "32K" # Optimized for VMs/databases
+
+# --- Permissions Configuration ---
+# Set default permissions for the created dataset directories
+zfs_dataset_owner: "{{ ansible_user }}"
+zfs_dataset_group: "{{ ansible_user }}" # Maybe just use ansible_user
+zfs_dataset_mode: '0775'
+
+# --- Maintenance Tasks ---
+# Enable a monthly ZFS scrub maintenance task
+zfs_scrub_enabled: true
+# systemd timer 'OnCalendar' format. Defaults to 2 AM on the first Saturday of each month
+# you can use `systemd-analyze calendar "Sat *-*-1..7 02:00:00"` to test it
+zfs_scrub_calendar: "Sat *-*-1..7 02:00:00"

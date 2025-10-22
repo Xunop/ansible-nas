@@ -1,0 +1,27 @@
+# Example Vault Variables for ansible-nas
+# Copy this file to vault.yml and encrypt it with:
+# ansible-vault encrypt inventory/nas/group_vars/all/vault.yml
+#
+# Fill in your actual values below before encryption
+
+root_password: "YourRootPassword"
+
+# Password for the new non-root user account.
+new_user_password: "YourUserPassword"
+
+# Samba passwords
+vault_samba_password: "YourSecureSambaPassword"
+
+# Traefik SSL certificates
+vault_traefik_acme_email: "your-email@example.com"
+vault_traefik_cf_api_token: "your-cloudflare-api-token"
+vault_traefik_alidns_api_key: "your-aliyun-dns-api-key"
+vault_traefik_alidns_api_secret: "your-aliyun-dns-api-secret"
+
+# Immich database
+vault_immich_db_password: "YourSecureImmichDBPassword"
+
+# Restic backup
+vault_resticprofile_repo_password: "YourSecureResticPassword"
+vault_resticprofile_s3_access_key: "your-s3-access-key"
+vault_resticprofile_s3_secret_key: "your-s3-secret-key"

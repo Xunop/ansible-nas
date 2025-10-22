@@ -1,0 +1,26 @@
+#jinja2: lstrip_blocks: True
+services:
+  jellyfin:
+    image: "{{ item.value.image }}"
+    container_name: "{{ item.value.container_name }}"
+    restart: always
+    volumes:
+      {% for v in item.value.volumes %}
+      - "{{ v.path }}:{{ v.dest }}{% if v.options is defined %}:{{ v.options }}{% endif %}"
+      {% endfor %}
+    environment:
+      {% for e in item.value.environment %}
+      - "{{ e }}"
+      {% endfor %}
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.jellyfin.rule=Host(`{{ item.value.hostname }}.{{ base_domain }}`)"
+      - "traefik.http.routers.jellyfin.entrypoints=websecure"
+      - "traefik.http.routers.jellyfin.tls.certresolver=letsencrypt"
+      - "traefik.http.services.jellyfin.loadbalancer.server.port={{ item.value.port }}"
+
+networks:
+  {{ traefik_proxy_network_name }}:
+    external: true

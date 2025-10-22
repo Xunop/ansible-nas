@@ -1,0 +1,26 @@
+#jinja2: lstrip_blocks: True
+services:
+  e-oasis:
+    image: "{{ item.value.image }}"
+    container_name: "{{ item.value.container_name }}"
+    restart: {{ item.value.restart_policy | default("unless-stopped") }}
+    volumes:
+      {% for v in item.value.volumes %}
+      - "{{ v.path }}:{{ v.dest }}{% if v.options is defined %}:{{ v.options }}{% endif %}"
+      {% endfor %}
+    # Temporary usage
+    ports:
+      - "{{ item.value.port }}:{{ 8080 }}"
+    command: ["--host", "0.0.0.0"]
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.eoasis.rule=Host(`{{ item.value.hostname }}.{{ base_domain }}`)"
+      - "traefik.http.routers.eoasis.entrypoints=websecure"
+      - "traefik.http.routers.eoasis.tls.certresolver=letsencrypt"
+      - "traefik.http.services.eoasis.loadbalancer.server.port={{ item.value.port }}"
+
+networks:
+  {{ traefik_proxy_network_name }}:
+    external: true

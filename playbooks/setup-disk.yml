@@ -1,0 +1,8 @@
+- name: Prepare Disk for OS Installation
+  hosts: arch_installer
+  gather_facts: false
+
+  roles:
+    - role: provision-disk
+      vars:
+        target_disk: "/dev/vda" # Set the target disk for the VM.

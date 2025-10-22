@@ -1,0 +1,40 @@
+immich:
+  enabled: false
+  hostname: "immich"
+  config_dir: "{{ container_base_dir }}/immich"
+  restart_policy: "always"
+  project_name: "immich"
+
+  # Core Immich settings (used in .env)
+  version: "release" # Pin to a specific version like "v1.108.2" or use "release" for latest stable
+  upload_location: "{{ services.immich.appdata_dir }}/library"
+  db_data_location: "{{ services.immich.appdata_dir }}/postgres"
+  timezone: "{{ timezone }}"
+
+  # Database settings (used in .env)
+  db_username: "postgres"
+  db_database_name: "immich"
+  db_password: "{{ vault_immich_db_password }}" # SENSITIVE: Define in your Ansible Vault
+  db_storage_type: "hdd"
+
+  # Container settings
+  # Main service
+  port: 2283
+  server_container_name: "immich_server"
+  server_image: "ghcr.io/immich-app/immich-server"
+
+  # Machine learning service
+  ml_container_name: "immich_machine_learning"
+  ml_image: "ghcr.io/immich-app/immich-machine-learning"
+
+  # Redis service
+  redis_container_name: "immich_redis"
+  redis_image: "docker.io/valkey/valkey:8-bookworm@sha256:a137a2b60aca1a75130022d6bb96af423fefae4eb55faf395732db3544803280"
+
+  # Postgres service
+  postgres_container_name: "immich_postgres"
+  postgres_image: "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:32324a2f41df5de9efe1af166b7008c3f55646f8d0e00d9550c16c9822366b4a"
+  postgres_shm_size: "128mb"
+
+  # Named volume for ML models
+  model_cache_volume_name: "immich_model_cache"

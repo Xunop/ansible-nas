@@ -1,0 +1,37 @@
+---
+- name: "Get home directory for user {{ ansible_user }}"
+  ansible.builtin.shell:
+    cmd: "set -o pipefail && getent passwd {{ ansible_user }} | cut -d: -f6"
+    # warn: false # Suppress warnings about using shell instead of user module
+  register: user_home
+  changed_when: false
+  check_mode: false # This task should always run, even in check mode
+  tags:
+    - dotfiles
+    - configuration
+
+- name: "Check if chezmoi repository URL is defined"
+  ansible.builtin.fail:
+    msg: "The 'chezmoi_repo_url' variable is not defined or is empty. Please set it in your inventory or group_vars."
+  when: chezmoi_repo_url is not defined or chezmoi_repo_url == "" or "your-username/dotfiles.git" in chezmoi_repo_url
+  tags:
+    - dotfiles
+    - configuration
+
+- name: "Initialize chezmoi and apply dotfiles from remote repository"
+  ansible.builtin.command:
+    # We use 'chezmoi init --apply REPO'.
+    # This clones the repo and applies the dotfiles in one step.
+    cmd: "chezmoi init --apply {{ chezmoi_repo_url }}"
+  become: true
+  become_user: "{{ ansible_user }}"
+  args:
+    # This command will only run if the chezmoi source directory does not exist.
+    # This makes the task idempotent.
+    creates: "{{ user_home.stdout }}/{{ chezmoi_source_dir }}"
+  environment:
+    # Pass home directory to the command environment, ensuring `~` expands correctly
+    HOME: "{{ user_home.stdout }}"
+  tags:
+    - dotfiles
+    - configuration

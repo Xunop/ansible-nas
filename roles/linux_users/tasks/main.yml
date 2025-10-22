@@ -1,0 +1,25 @@
+- name: Ensure linux group exists
+  ansible.builtin.group:
+    name: "{{ linux_user_config.group }}"
+    state: present
+    system: "{{ linux_user_config.system | default(yes) }}"
+
+- name: Ensure linux user exists
+  ansible.builtin.user:
+    name: "{{ linux_user_config.name }}"
+    group: "{{ linux_user_config.group }}"
+    shell: "{{ linux_user_config.shell }}"
+    system: "{{ linux_user_config.system | default(yes) }}"
+    home: "/dev/null"
+    state: present
+  register: linux_user_info
+
+- name: Set user UID and GID as global facts for other roles
+  ansible.builtin.set_fact:
+    linux_user_uid: "{{ linux_user_info.uid }}"
+    linux_user_gid: "{{ linux_user_info.gid }}"
+    cacheable: true # Used in the other plays
+
+- name: Display UID and GID for debugging
+  ansible.builtin.debug:
+    msg: "Linux User '{{ linux_user_config.name }}' created with UID={{ linux_user_uid }} and GID={{ linux_user_gid }}"
