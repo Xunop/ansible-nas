@@ -154,7 +154,7 @@ For testing and development, use Vagrant:
 
 ## Documentation
 
-For detailed documentation, see the [docs](docs/README.md) directory.
+For detailed documentation, see the [docs](docs/) directory.
 
 ## Acknowledgments
 
