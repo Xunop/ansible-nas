@@ -13,7 +13,7 @@ sections:
   3. `rejectattr`: Filters the list to remove the 'dashy' service itself.
   4. `groupby`: Groups the remaining services by the `dashy_section` key.
 #}
-  {% for section_name, items in services | dict2items | selectattr('value.enabled', 'equalto', true) | rejectattr('key', 'equalto', 'dashy') | groupby('value.dashy_section') %}
+  {% for section_name, items in services | dict2items | selectattr('value.enabled', 'equalto', true) | selectattr('value.dashy_section', 'defined') | groupby('value.dashy_section') %}
   - name: "{{ section_name }}"
     items:
       {% for item in items %}
