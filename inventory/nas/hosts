@@ -10,7 +10,7 @@ nas-installer ansible_host=192.168.1.193
 # Connect to an installed NAS system running on a hard drive
 # =============================================================================
 [nas]
-nas-server ansible_host=192.168.1.194 ansible_user=nas
+nas-server ansible_host=192.168.1.195 ansible_user=nas
 
 # The linux group include nas group
 [linux:children]

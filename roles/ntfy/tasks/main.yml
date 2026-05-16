@@ -1,0 +1,38 @@
+---
+- name: Start ntfy.sh
+  when: item.value.enabled
+  block:
+    - name: Ensure ntfy.sh config directory exists
+      ansible.builtin.file:
+        path: "{{ item.value.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Ensure ntfy.sh cache directory exists
+      ansible.builtin.file:
+        path: "{{ item.value.cache_dir }}"
+        state: directory
+        mode: '0755'
+      when: item.value.cache_dir is defined
+
+    - name: Template ntfy.sh docker-compose.yml
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ item.value.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      register: ntfy_compose_result
+
+    - name: Start the ntfy.sh service
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: present
+        pull: always
+        recreate: "{{ 'always' if ntfy_compose_result.changed else 'auto' }}"
+
+- name: Stop ntfy.sh
+  when: not item.value.enabled
+  block:
+    - name: Stop ntfy.sh
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: absent

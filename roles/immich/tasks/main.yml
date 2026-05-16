@@ -26,7 +26,7 @@
       community.docker.docker_compose_v2:
         project_src: "{{ item.value.config_dir }}"
         state: present
-        pull: always
+        pull: missing
         recreate: "{{ 'always' if immich_env_result.changed or immich_compose_result.changed else 'auto' }}"
 
 - name: Stop Immich

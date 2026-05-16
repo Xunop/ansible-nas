@@ -1,0 +1,20 @@
+ntfy_default_config:
+  base_url: ""
+  listen_http: ":80"
+  behind_proxy: true
+  upstream: ""
+
+ntfy_default_cache:
+  duration: ""
+  batch_size: ""
+  startup_queries: ""
+
+ntfy_default_limits:
+  visitor_attachment_total_size: ""
+  visitor_attachment_bandwidth: ""
+  visitor_request_limit: ""
+
+ntfy_default_auth_default:
+  access: ""
+  user: ""
+  pass: ""
