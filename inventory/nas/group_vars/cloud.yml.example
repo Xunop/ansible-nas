@@ -1,0 +1,38 @@
+# Example Configuration for cloud relay host
+# Copy this file to cloud.yml and customize for your environment
+
+notification_config:
+  ntfy_base_url: "{{ vault_ntfy_url }}"
+  topic: "nas-alerts"
+
+services:
+  ntfy:
+    enabled: true
+    config_dir: "/home/{{ ansible_user }}/container/ntfy"
+    cache_dir: "/home/{{ ansible_user }}/container/ntfy/cache"
+    image: "binwiederhier/ntfy:v2.11.0"
+    container_name: "ntfy"
+    port: 80
+    ports:
+      - "80:80"
+    restart_policy: "always"
+    volumes:
+      - { path: "{{ services.ntfy.cache_dir }}", dest: "/var/cache/ntfy" }
+    environment:
+      - "TZ={{ timezone | default('Asia/Shanghai') }}"
+      - "NTFY_BASE_URL={{ vault_ntfy_url }}"
+    healthcheck:
+      path: "/v1/health"
+      interval: "30s"
+
+cloud_watchdog:
+  enabled: true
+  service_name: "cloud-watchdog"
+  service_user: "root"
+  state_dir: "/var/lib/cloud-watchdog"
+  login_server: "{{ vault_tailscale_login_server }}"
+  auth_key: "{{ vault_tailscale_auth_key }}"
+  tailnet_node_name: "{{ inventory_hostname }}"
+  nas_health_url: "{{ vault_tailscale_nas_url | regex_replace('/+$', '') }}:8088/healthz"
+  ntfy_url: "{{ notification_config.ntfy_base_url }}"
+  ntfy_topic: "{{ notification_config.topic }}"

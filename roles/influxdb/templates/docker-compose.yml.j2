@@ -1,0 +1,32 @@
+#jinja2: lstrip_blocks: True
+services:
+  influxdb:
+    image: "{{ influxdb_effective.image }}"
+    container_name: "{{ influxdb_effective.container_name }}"
+    restart: {{ influxdb_effective.restart_policy | default("unless-stopped") }}
+    volumes:
+      {% for v in influxdb_effective.volumes %}
+      - "{{ v.path }}:{{ v.dest }}{% if v.options is defined %}:{{ v.options }}{% endif %}"
+      {% endfor %}
+    environment:
+      {% for e in influxdb_effective_environment | default(influxdb_effective.environment) %}
+      - "{{ e }}"
+      {% endfor %}
+    {% if influxdb_effective.ports is defined and influxdb_effective.ports | length > 0 %}
+    ports:
+      {% for port in influxdb_effective.ports %}
+      - "{{ port }}"
+      {% endfor %}
+    {% endif %}
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.influxdb.rule=Host(`{{ influxdb_effective.hostname }}.{{ base_domain }}`)"
+      - "traefik.http.routers.influxdb.entrypoints=websecure"
+      - "traefik.http.routers.influxdb.tls.certresolver=letsencrypt"
+      - "traefik.http.services.influxdb.loadbalancer.server.port={{ influxdb_effective.port }}"
+
+networks:
+  {{ traefik_proxy_network_name }}:
+    external: true

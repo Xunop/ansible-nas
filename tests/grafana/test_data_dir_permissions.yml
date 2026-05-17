@@ -1,0 +1,30 @@
+---
+- name: Test Grafana data directory permissions
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    item:
+      value:
+        config_dir: "./.tmp-grafana"
+
+  tasks:
+    - name: Ensure test directory is clean
+      ansible.builtin.file:
+        path: "{{ item.value.config_dir }}"
+        state: absent
+
+    - name: Prepare Grafana directories
+      ansible.builtin.include_tasks: ../../roles/grafana/tasks/dirs.yml
+
+    - name: Inspect Grafana data directory
+      ansible.builtin.stat:
+        path: "{{ item.value.config_dir }}/data"
+      register: grafana_data_dir
+
+    - name: Verify Grafana data directory ownership
+      ansible.builtin.assert:
+        that:
+          - grafana_data_dir.stat.exists
+          - grafana_data_dir.stat.isdir

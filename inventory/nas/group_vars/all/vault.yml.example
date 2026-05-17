@@ -18,8 +18,25 @@ vault_traefik_cf_api_token: "your-cloudflare-api-token"
 vault_traefik_alidns_api_key: "your-aliyun-dns-api-key"
 vault_traefik_alidns_api_secret: "your-aliyun-dns-api-secret"
 
+# Tailscale / Headscale
+vault_tailscale_login_server: "https://headscale.example.com"
+vault_tailscale_auth_key: "tskey-auth-your-auth-key"
+vault_tailscale_nas_url: "100.x.y.z"
+vault_ntfy_url: "http://1.2.3.4:54769"
+vault_ntfy_topic: "nas-alerts"
+
 # Immich database
 vault_immich_db_password: "YourSecureImmichDBPassword"
+
+# Monitoring
+vault_influxdb_username: "monitoring"
+vault_influxdb_password: "YourSecureInfluxDBPassword"
+vault_influxdb_org: "nas"
+vault_influxdb_bucket: "nas"
+vault_influxdb_token: "YourInfluxDBReadWriteToken"
+vault_influxdb_url: "http://127.0.0.1:8086"
+vault_grafana_admin_user: "admin"
+vault_grafana_admin_password: "YourSecureGrafanaPassword"
 
 # Restic backup
 vault_resticprofile_repo_password: "YourSecureResticPassword"

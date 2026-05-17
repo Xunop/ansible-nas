@@ -1,0 +1,46 @@
+---
+- name: Test cloud watchdog template
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    cloud_watchdog_defaults:
+      service_name: "cloud-watchdog"
+      service_user: "root"
+      state_dir: "/var/lib/cloud-watchdog"
+      heartbeat_interval_seconds: 60
+      tailscale_install_method: "script"
+      tailscale_install_script_url: "https://tailscale.com/install.sh"
+      tailscale_binary: "/usr/bin/tailscale"
+      tailscaled_service_name: "tailscaled"
+      login_server: "https://headscale.example.com"
+      auth_key: "tskey-auth"
+      tailnet_node_name: "cloud"
+      nas_health_url: "http://100.x.y.z:8088/healthz"
+      ntfy_url: "http://1.2.3.4:54769"
+      ntfy_topic: "nas-alerts"
+    cloud_watchdog:
+      nas_health_url: "http://100.x.y.z:8088/healthz"
+      ntfy_url: "http://1.2.3.4:54769"
+      ntfy_topic: "nas-alerts"
+      heartbeat_interval_seconds: 60
+    cloud_watchdog_effective: "{{ cloud_watchdog_defaults | combine(cloud_watchdog, recursive=True) }}"
+
+  tasks:
+    - name: Render cloud watchdog script locally
+      ansible.builtin.template:
+        src: ../../roles/cloud_watchdog/templates/watchdog.sh.j2
+        dest: ./watchdog.sh
+        mode: '0644'
+
+    - name: Read rendered cloud watchdog script
+      ansible.builtin.slurp:
+        src: ./watchdog.sh
+      register: watchdog_rendered
+
+    - name: Verify NAS and ntfy endpoints are rendered
+      ansible.builtin.assert:
+        that:
+          - "'100.x.y.z:8088/healthz' in (watchdog_rendered.content | b64decode)"
+          - "'http://1.2.3.4:54769/nas-alerts' in (watchdog_rendered.content | b64decode)"

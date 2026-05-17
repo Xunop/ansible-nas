@@ -1,0 +1,28 @@
+---
+- name: Test Grafana contact point message format
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    vault_ntfy_url: "https://ntfy.example.com"
+    vault_ntfy_topic: "nas-alerts"
+
+  tasks:
+    - name: Render Grafana contact point template
+      ansible.builtin.template:
+        src: ../../roles/grafana/templates/provisioning/alerting/contact-points.yml.j2
+        dest: ./contact-points-format.yml
+        mode: '0644'
+
+    - name: Read rendered contact point template
+      ansible.builtin.slurp:
+        src: ./contact-points-format.yml
+      register: grafana_contact_point_format
+
+    - name: Verify alert summary templates are present
+      ansible.builtin.assert:
+        that:
+          - "'len .Alerts.Firing' in (grafana_contact_point_format.content | b64decode)"
+          - "'.Alerts.Firing' in (grafana_contact_point_format.content | b64decode)"
+          - "'.Annotations.summary' in (grafana_contact_point_format.content | b64decode)"

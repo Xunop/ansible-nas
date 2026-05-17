@@ -123,6 +123,7 @@ common_packages:
   - neovim
   - tmux
   - jq
+  - python
   - chezmoi           # Dotfile manager
   - lsd               # Modern ls with icons and colors
   - fzf
@@ -340,12 +341,90 @@ services:
       - "TZ={{ timezone }}"
       - "PORT={{ services.dashy.port }}"
 
+  ntfy:
+    enabled: true
+    hostname: "ntfy"
+    config_dir: "{{ container_base_dir }}/ntfy"
+    cache_dir: "{{ appdata_dir }}/ntfy"
+    image: "binwiederhier/ntfy:v2.11.0"
+    container_name: "ntfy"
+    port: 80
+    restart_policy: "always"
+    volumes:
+      - { path: "{{ services.ntfy.cache_dir }}", dest: "/var/cache/ntfy" }
+    environment:
+      - "TZ={{ timezone }}"
+    healthcheck:
+      path: "/v1/health"
+      interval: "30s"
+    dashy_section: "Monitoring"
+    description: "Canonical alert endpoint"
+    icon: "mdi-bell"
+
+  influxdb:
+    enabled: true
+    hostname: "influxdb"
+    config_dir: "{{ container_base_dir }}/influxdb"
+    image: "influxdb:2.7"
+    container_name: "influxdb"
+    port: 8086
+    ports:
+      - "127.0.0.1:8086:8086"
+    restart_policy: "always"
+    volumes:
+      - { path: "{{ services.influxdb.config_dir }}/data", dest: "/var/lib/influxdb2" }
+    environment:
+      - "DOCKER_INFLUXDB_INIT_MODE=setup"
+      - "DOCKER_INFLUXDB_INIT_USERNAME={{ vault_influxdb_username }}"
+      - "DOCKER_INFLUXDB_INIT_PASSWORD={{ vault_influxdb_password }}"
+      - "DOCKER_INFLUXDB_INIT_ORG={{ vault_influxdb_org }}"
+      - "DOCKER_INFLUXDB_INIT_BUCKET={{ vault_influxdb_bucket }}"
+      - "DOCKER_INFLUXDB_INIT_RETENTION=168h"
+    dashy_section: "Monitoring"
+    description: "7-day metrics store"
+    icon: "mdi-database"
+
+  grafana:
+    enabled: true
+    hostname: "grafana"
+    config_dir: "{{ container_base_dir }}/grafana"
+    image: "grafana/grafana-oss:11.1.0"
+    container_name: "grafana"
+    port: 3000
+    restart_policy: "always"
+    volumes:
+      - { path: "{{ services.grafana.config_dir }}/data", dest: "/var/lib/grafana" }
+    environment:
+      - "GF_SECURITY_ADMIN_USER={{ vault_grafana_admin_user }}"
+      - "GF_SECURITY_ADMIN_PASSWORD={{ vault_grafana_admin_password }}"
+      - "GF_USERS_ALLOW_SIGN_UP=false"
+    dashy_section: "Monitoring"
+    description: "Monitoring dashboards"
+    icon: "mdi-monitor-dashboard"
+
+  telegraf:
+    enabled: true
+    config_dir: "/etc/telegraf"
+    config_file: "/etc/telegraf/telegraf.conf"
+    package_name: "telegraf"
+    service_name: "telegraf"
+    influxdb_url: "{{ vault_influxdb_url | default('http://127.0.0.1:8086') }}"
+    nas_healthz_url: "http://127.0.0.1:8088/healthz"
+    immich_url: "http://127.0.0.1:8098/server-info/ping"
+    restic_cache_dir: "{{ resticprofile_config.cache_dir }}"
+    zpool_name: "{{ zfs_pool_name }}"
+    dashy_section: "Monitoring"
+    description: "Host and service metrics collector"
+    icon: "mdi-chart-line"
+
   immich:
     enabled: true
     hostname: "immich"
     config_dir: "{{ container_base_dir }}/immich"
     restart_policy: "always"
     project_name: "immich"
+    ports:
+      - "127.0.0.1:8098:8098"
 
     appdata_dir: "{{ appdata_dir }}/immich"
     # Core Immich settings (used in .env)
@@ -412,6 +491,19 @@ services:
       - "PGID={{ nas_owner_gid }}"
       - "TZ={{ timezone }}"
       - "PORT={{ services.eoasis.port }}"
+
+notification_config:
+  ntfy_base_url: "{{ vault_ntfy_url }}"
+  topic: "nas-alerts"
+
+nas_healthz:
+  enabled: true
+  service_name: "nas-healthz"
+  service_user: "root"
+  state_dir: "/var/lib/nas-healthz"
+  bind_address: "0.0.0.0"
+  bind_port: 8088
+  health_path: "/healthz"
 
 # resticprofile need to use openlist
 resticprofile_config:

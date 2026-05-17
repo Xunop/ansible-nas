@@ -1,0 +1,22 @@
+---
+- name: Test Grafana provisioning templates
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    vault_ntfy_url: "https://ntfy.example.com"
+    vault_ntfy_topic: "nas-alerts"
+    vault_influxdb_org: "nas"
+    vault_influxdb_bucket: "nas"
+
+  tasks:
+    - name: Render Grafana alerting templates locally
+      ansible.builtin.template:
+        src: "{{ item }}"
+        dest: "./{{ item | basename | regex_replace('\\.j2$', '') }}"
+        mode: '0644'
+      loop:
+        - ../../roles/grafana/templates/provisioning/alerting/contact-points.yml.j2
+        - ../../roles/grafana/templates/provisioning/alerting/policies.yml.j2
+        - ../../roles/grafana/templates/provisioning/alerting/rules.yml.j2

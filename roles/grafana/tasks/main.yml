@@ -1,0 +1,118 @@
+---
+- name: Start Grafana
+  when: item.value.enabled
+  block:
+    - name: Set InfluxDB token file path
+      ansible.builtin.set_fact:
+        monitoring_influxdb_token_file: "{{ services.influxdb.config_dir }}/secrets/influxdb-admin-token"
+
+    - name: Bootstrap InfluxDB token
+      ansible.builtin.include_tasks: ../../influxdb/tasks/token.yml
+
+    - name: Validate Grafana configuration
+      ansible.builtin.assert:
+        that:
+          - vault_grafana_admin_user is defined
+          - vault_grafana_admin_password is defined
+          - vault_influxdb_org is defined
+          - vault_influxdb_bucket is defined
+          - resticprofile_config is defined
+        fail_msg: "Grafana requires monitoring vault secrets."
+
+    - name: Ensure Grafana config directory exists
+      ansible.builtin.file:
+        path: "{{ item.value.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Prepare Grafana data directory
+      ansible.builtin.include_tasks: dirs.yml
+
+    - name: Ensure Grafana provisioning directories exist
+      ansible.builtin.file:
+        path: "{{ item.value.config_dir }}/{{ grafana_dir }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - provisioning/datasources
+        - provisioning/dashboards
+        - provisioning/alerting
+        - dashboards
+      loop_control:
+        loop_var: grafana_dir
+
+    - name: Template Grafana datasource provisioning
+      ansible.builtin.template:
+        src: provisioning/datasources/datasource.yml.j2
+        dest: "{{ item.value.provisioning_dir }}/datasources/datasource.yml"
+        mode: '0644'
+      register: grafana_datasource_result
+
+    - name: Template Grafana dashboard provisioning
+      ansible.builtin.template:
+        src: provisioning/dashboards/dashboards.yml.j2
+        dest: "{{ item.value.provisioning_dir }}/dashboards/dashboards.yml"
+        mode: '0644'
+      register: grafana_dashboard_provider_result
+
+    - name: Template Grafana alerting contact points
+      ansible.builtin.template:
+        src: provisioning/alerting/contact-points.yml.j2
+        dest: "{{ item.value.provisioning_dir }}/alerting/contact-points.yml"
+        mode: '0644'
+      register: grafana_alert_contact_result
+
+    - name: Template Grafana alerting policies
+      ansible.builtin.template:
+        src: provisioning/alerting/policies.yml.j2
+        dest: "{{ item.value.provisioning_dir }}/alerting/policies.yml"
+        mode: '0644'
+      register: grafana_alert_policy_result
+
+    - name: Template Grafana alerting rules
+      ansible.builtin.template:
+        src: provisioning/alerting/rules.yml.j2
+        dest: "{{ item.value.provisioning_dir }}/alerting/rules.yml"
+        mode: '0644'
+      register: grafana_alert_rule_result
+
+    - name: Template Grafana dashboard files
+      ansible.builtin.template:
+        src: "{{ grafana_dashboard.src }}"
+        dest: "{{ item.value.config_dir }}/dashboards/{{ grafana_dashboard.dest }}"
+        mode: '0644'
+      loop:
+        - { src: "dashboards/nas-overview.json.j2", dest: "nas-overview.json" }
+        - { src: "dashboards/nas-status.json.j2", dest: "nas-status.json" }
+      loop_control:
+        loop_var: grafana_dashboard
+      register: grafana_dashboard_files_result
+
+    - name: Template Grafana dashboard root config
+      ansible.builtin.copy:
+        dest: "{{ item.value.config_dir }}/dashboards/.gitkeep"
+        content: ""
+        mode: '0644'
+      changed_when: false
+
+    - name: Template Grafana docker-compose.yml
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ item.value.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      register: grafana_compose_result
+
+    - name: Start the Grafana service
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: present
+        pull: missing
+        recreate: "{{ 'always' if grafana_compose_result.changed or grafana_datasource_result.changed or grafana_dashboard_provider_result.changed or grafana_alert_contact_result.changed or grafana_alert_policy_result.changed or grafana_alert_rule_result.changed or grafana_dashboard_files_result.changed else 'auto' }}"
+
+- name: Stop Grafana
+  when: not item.value.enabled
+  block:
+    - name: Stop Grafana
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.value.config_dir }}"
+        state: absent

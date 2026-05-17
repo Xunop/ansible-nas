@@ -1,0 +1,49 @@
+---
+- name: Test Telegraf template
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    vault_influxdb_token: "token"
+    vault_influxdb_org: "nas"
+    vault_influxdb_bucket: "nas"
+    vault_influxdb_url: "http://127.0.0.1:8086"
+    zfs_pool_name: "storage"
+    resticprofile_config:
+      cache_dir: "/var/lib/resticprofile/cache"
+    telegraf:
+      service_name: "telegraf"
+      system_user: "telegraf"
+      package_name: "telegraf"
+      config_dir: "/etc/telegraf"
+      config_file: "/etc/telegraf/telegraf.conf"
+      influxdb_url: "{{ vault_influxdb_url }}"
+      nas_healthz_url: "http://127.0.0.1:8088/healthz"
+      immich_url: "http://127.0.0.1:8098/server-info/ping"
+      restic_cache_dir: "{{ resticprofile_config.cache_dir }}"
+      zpool_name: "{{ zfs_pool_name }}"
+      docker_socket: "/var/run/docker.sock"
+      docker_timeout: "15s"
+      docker_container_name_exclude: []
+    telegraf_effective: "{{ telegraf }}"
+
+  tasks:
+    - name: Render Telegraf configuration locally
+      ansible.builtin.template:
+        src: ../../roles/telegraf/templates/telegraf.conf.j2
+        dest: ./telegraf.conf
+        mode: '0644'
+
+    - name: Read rendered Telegraf configuration
+      ansible.builtin.slurp:
+        src: ./telegraf.conf
+      register: telegraf_rendered
+
+    - name: Verify host endpoints are rendered
+      ansible.builtin.assert:
+        that:
+          - "'http://127.0.0.1:8086' in (telegraf_rendered.content | b64decode)"
+          - "'http://127.0.0.1:8088/healthz' in (telegraf_rendered.content | b64decode)"
+          - "'http://127.0.0.1:8098/server-info/ping' in (telegraf_rendered.content | b64decode)"
+          - "'timeout = \"15s\"' in (telegraf_rendered.content | b64decode)"

@@ -1,0 +1,6 @@
+---
+- name: Restart Telegraf
+  ansible.builtin.systemd:
+    name: "{{ telegraf_effective.service_name }}"
+    enabled: true
+    state: restarted

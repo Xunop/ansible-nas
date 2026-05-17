@@ -1,0 +1,136 @@
+{
+  "uid": "nas-overview",
+  "title": "NAS Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "CPU Usage",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 70 },
+              { "color": "red", "value": 90 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"nas\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"cpu\" and r._field == \"usage_user\") |> mean()"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Memory Used",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 75 },
+              { "color": "red", "value": 90 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"nas\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"mem\" and r._field == \"used_percent\") |> mean()"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Root FS Used",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 75 },
+              { "color": "red", "value": 90 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"nas\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"disk\" and r._field == \"used_percent\" and r.path == \"/\") |> mean()"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "ZFS Pool Health",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "ONLINE", "color": "green" } } },
+            { "type": "value", "options": { "1": { "text": "DEGRADED", "color": "yellow" } } },
+            { "type": "value", "options": { "2": { "text": "FAULTED", "color": "red" } } },
+            { "type": "value", "options": { "3": { "text": "UNKNOWN", "color": "red" } } }
+          ],
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 2 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"nas\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"zpool_health\" and r._field == \"value\") |> last()"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Runbook",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
+      "options": {
+        "mode": "markdown",
+        "content": "# NAS monitoring\n\n- Metrics: `telegraf` -> `InfluxDB`\n- Visuals: `Grafana`\n- Alerts: `ntfy`\n- Cloud relay: `cloud_watchdog` on `Headscale`\n"
+      }
+    }
+  ]
+}

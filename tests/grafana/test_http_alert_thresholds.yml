@@ -1,0 +1,25 @@
+---
+- name: Test Grafana HTTP alert thresholds
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    vault_influxdb_bucket: "nas"
+
+  tasks:
+    - name: Render Grafana alert rules
+      ansible.builtin.template:
+        src: ../../roles/grafana/templates/provisioning/alerting/rules.yml.j2
+        dest: ./rules-http.yml
+        mode: '0644'
+
+    - name: Read rendered rules
+      ansible.builtin.slurp:
+        src: ./rules-http.yml
+      register: grafana_http_rules
+
+    - name: Verify HTTP rules alert on non-2xx responses
+      ansible.builtin.assert:
+        that:
+          - "'params: [299]' in (grafana_http_rules.content | b64decode)"

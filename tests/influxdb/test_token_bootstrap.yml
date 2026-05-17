@@ -1,0 +1,31 @@
+---
+- name: Test InfluxDB token bootstrap
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    item:
+      value:
+        config_dir: "./.tmp-influxdb"
+    monitoring_influxdb_token_file: "./.tmp-influxdb/secrets/influxdb-admin-token"
+
+  tasks:
+    - name: Ensure test directory is clean
+      ansible.builtin.file:
+        path: "{{ item.value.config_dir }}"
+        state: absent
+
+    - name: Bootstrap the InfluxDB token
+      ansible.builtin.include_tasks: ../../roles/influxdb/tasks/token.yml
+
+    - name: Read persisted token
+      ansible.builtin.slurp:
+        src: "{{ item.value.config_dir }}/secrets/influxdb-admin-token"
+      register: influxdb_token_file
+
+    - name: Verify token was created and persisted
+      ansible.builtin.assert:
+        that:
+          - vault_influxdb_token is defined
+          - (influxdb_token_file.content | b64decode | trim) == vault_influxdb_token

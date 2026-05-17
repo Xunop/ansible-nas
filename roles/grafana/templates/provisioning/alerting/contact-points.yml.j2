@@ -1,0 +1,29 @@
+{% set ntfy_title_tpl %}{% raw %}[Grafana] {{ len .alerts }} alerts: {{ .status }}{% endraw %}{% endset %}
+{% set ntfy_message_tpl %}{% raw %}{{ range .alerts }}[{{ .labels.severity }}] {{ .labels.alertname }}: {{ .annotations.summary }}
+{{ end }}{% endraw %}{% endset %}
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: ntfy
+    receivers:
+      - uid: ntfy-webhook
+        type: webhook
+        settings:
+          url: "{{ vault_ntfy_url }}/{{ vault_ntfy_topic }}?tpl=1&t={{ ntfy_title_tpl | urlencode }}&m={{ ntfy_message_tpl | urlencode }}"
+          httpMethod: POST
+          title: >-
+            [Grafana] {{ '{{' }} len .Alerts.Firing {{ '}}' }} firing{{ '{{' }} if gt (len .Alerts.Resolved) 0 {{ '}}' }}, {{ '{{' }} len .Alerts.Resolved {{ '}}' }} resolved{{ '{{' }} end {{ '}}' }}
+          message: |-
+            {{ '{{' }}- if gt (len .Alerts.Firing) 0 {{ '}}' }}
+            Firing:
+            {{ '{{' }}- range .Alerts.Firing {{ '}}' }}
+            - [{{ '{{' }} .Labels.severity {{ '}}' }}] {{ '{{' }} .Labels.alertname {{ '}}' }}: {{ '{{' }} .Annotations.summary {{ '}}' }}
+            {{ '{{' }}- end {{ '}}' }}
+            {{ '{{' }}- end {{ '}}' }}
+            {{ '{{' }}- if gt (len .Alerts.Resolved) 0 {{ '}}' }}
+            Resolved:
+            {{ '{{' }}- range .Alerts.Resolved {{ '}}' }}
+            - [{{ '{{' }} .Labels.severity {{ '}}' }}] {{ '{{' }} .Labels.alertname {{ '}}' }}: {{ '{{' }} .Annotations.summary {{ '}}' }}
+            {{ '{{' }}- end {{ '}}' }}
+            {{ '{{' }}- end {{ '}}' }}

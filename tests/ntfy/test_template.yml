@@ -1,0 +1,48 @@
+---
+- name: Test ntfy compose template
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    timezone: "Asia/Shanghai"
+    base_domain: "example.com"
+    services:
+      ntfy:
+        enabled: true
+        hostname: "ntfy"
+        image: "binwiederhier/ntfy:v2.11.0"
+        container_name: "ntfy"
+        port: 80
+        ports:
+          - "54769:80"
+        restart_policy: "always"
+        volumes:
+          - path: "/tmp/ntfy-cache"
+            dest: "/var/cache/ntfy"
+        environment:
+          - "TZ=Asia/Shanghai"
+        healthcheck:
+          path: "/v1/health"
+          interval: "30s"
+
+  tasks:
+    - name: Render ntfy compose template locally
+      ansible.builtin.template:
+        src: ../../roles/ntfy/templates/docker-compose.yml.j2
+        dest: ./ntfy-compose.yml
+        mode: '0644'
+      vars:
+        item:
+          value: "{{ services.ntfy }}"
+
+    - name: Read rendered ntfy compose template
+      ansible.builtin.slurp:
+        src: ./ntfy-compose.yml
+      register: ntfy_rendered
+
+    - name: Verify ports mode does not reference traefik
+      ansible.builtin.assert:
+        that:
+          - "'54769:80' in (ntfy_rendered.content | b64decode)"
+          - "'traefik_proxy_network_name' not in (ntfy_rendered.content | b64decode)"

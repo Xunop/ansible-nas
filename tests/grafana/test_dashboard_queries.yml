@@ -1,0 +1,39 @@
+---
+- name: Test Grafana dashboard queries
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    vault_influxdb_bucket: "nas"
+
+  tasks:
+    - name: Render NAS overview dashboard
+      ansible.builtin.template:
+        src: ../../roles/grafana/templates/dashboards/nas-overview.json.j2
+        dest: ./nas-overview.json
+        mode: '0644'
+
+    - name: Render NAS status dashboard
+      ansible.builtin.template:
+        src: ../../roles/grafana/templates/dashboards/nas-status.json.j2
+        dest: ./nas-status.json
+        mode: '0644'
+
+    - name: Read NAS overview dashboard
+      ansible.builtin.slurp:
+        src: ./nas-overview.json
+      register: nas_overview_dashboard
+
+    - name: Read NAS status dashboard
+      ansible.builtin.slurp:
+        src: ./nas-status.json
+      register: nas_status_dashboard
+
+    - name: Verify dashboard queries use correct tags and transforms
+      ansible.builtin.assert:
+        that:
+          - "'r.path == \\\\\\\"/\\\\\\\"' in (nas_overview_dashboard.content | b64decode)"
+          - "'r.path == \\\\\\\"/\\\\\\\"' in (nas_status_dashboard.content | b64decode)"
+          - "'derivative(unit: 1s, nonNegative: true)' in (nas_status_dashboard.content | b64decode)"
+          - "'zpool_health' in (nas_status_dashboard.content | b64decode)"

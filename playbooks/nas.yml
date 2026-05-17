@@ -54,6 +54,7 @@
   roles:
     - nas_services # setup service(docker/podman and others)
     - nas_storage  # setup disks, filesystem
+    - nas_healthz
   # pre_tasks:
   #   - name: "Wait for the server to come back online after reboot"
   #     ansible.builtin.wait_for_connection:
@@ -154,8 +155,34 @@
     - openlist
     - jellyfin
     - dashy
+    - ntfy
+    - influxdb
+    - grafana
+    - telegraf
     - immich
     - eoasis
+
+- name: Deploy cloud watchdog relay
+  hosts: cloud
+  become: true
+  tasks:
+    - name: Include and run cloud ntfy role
+      ansible.builtin.include_role:
+        name: ntfy
+      vars:
+        item:
+          value: "{{ services.ntfy }}"
+
+    - name: Run cloud watchdog role
+      ansible.builtin.include_role:
+        name: cloud_watchdog
+      vars:
+        item:
+          value: "{{ cloud_watchdog }}"
+  tags:
+    - services
+    - ntfy
+    - cloud_watchdog
 
 - name: Setup Backup
   hosts: nas

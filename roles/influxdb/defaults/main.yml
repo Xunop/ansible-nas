@@ -1,0 +1,21 @@
+influxdb:
+  enabled: false
+  hostname: "influxdb"
+  config_dir: "{{ container_base_dir }}/influxdb"
+  image: "influxdb:2.7"
+  container_name: "influxdb"
+  port: 8086
+  restart_policy: "always"
+  volumes:
+    - { path: "{{ services.influxdb.config_dir }}/data", dest: "/var/lib/influxdb2" }
+  environment:
+    - "DOCKER_INFLUXDB_INIT_MODE=setup"
+    - "DOCKER_INFLUXDB_INIT_USERNAME={{ vault_influxdb_username | default('monitoring') }}"
+    - "DOCKER_INFLUXDB_INIT_PASSWORD={{ vault_influxdb_password | default('monitoring-change-me') }}"
+    - "DOCKER_INFLUXDB_INIT_ORG={{ vault_influxdb_org | default('nas') }}"
+    - "DOCKER_INFLUXDB_INIT_BUCKET={{ vault_influxdb_bucket | default('nas') }}"
+    - "DOCKER_INFLUXDB_INIT_ADMIN_TOKEN={{ vault_influxdb_token | default('monitoring-change-me') }}"
+    - "DOCKER_INFLUXDB_INIT_RETENTION=168h"
+  dashy_section: "Monitoring"
+  description: "7-day metrics store"
+  icon: "mdi-database"

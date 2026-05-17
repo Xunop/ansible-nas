@@ -1,0 +1,146 @@
+---
+- name: Start cloud watchdog
+  when: item.value.enabled
+  block:
+    - name: Merge cloud watchdog defaults with service config
+      ansible.builtin.set_fact:
+        cloud_watchdog_effective: "{{ cloud_watchdog_defaults | combine(item.value, recursive=True) }}"
+
+    - name: Validate cloud watchdog configuration
+      ansible.builtin.assert:
+        that:
+          - cloud_watchdog_effective.login_server | length > 0
+          - cloud_watchdog_effective.auth_key | length > 0
+          - cloud_watchdog_effective.nas_health_url | length > 0
+          - cloud_watchdog_effective.ntfy_url | length > 0
+          - cloud_watchdog_effective.ntfy_topic | length > 0
+        fail_msg: "cloud_watchdog requires Headscale, NAS health, and ntfy settings."
+
+    - name: Ensure cloud watchdog state directory exists
+      ansible.builtin.file:
+        path: "{{ cloud_watchdog_effective.state_dir }}"
+        state: directory
+        owner: "{{ cloud_watchdog_effective.service_user }}"
+        group: "{{ cloud_watchdog_effective.service_user }}"
+        mode: '0755'
+
+    - name: Check whether Tailscale is already installed
+      ansible.builtin.stat:
+        path: "{{ cloud_watchdog_effective.tailscale_binary }}"
+      register: cloud_watchdog_tailscale_binary_stat
+
+    - name: Download Tailscale installer
+      ansible.builtin.get_url:
+        url: "{{ cloud_watchdog_effective.tailscale_install_script_url }}"
+        dest: "{{ cloud_watchdog_effective.state_dir }}/tailscale-install.sh"
+        mode: '0755'
+      when:
+        - cloud_watchdog_effective.tailscale_install_method == 'script'
+        - not cloud_watchdog_tailscale_binary_stat.stat.exists
+
+    - name: Install Tailscale from official script
+      ansible.builtin.command:
+        cmd: "{{ cloud_watchdog_effective.state_dir }}/tailscale-install.sh"
+      when:
+        - cloud_watchdog_effective.tailscale_install_method == 'script'
+        - not cloud_watchdog_tailscale_binary_stat.stat.exists
+      changed_when: true
+      register: cloud_watchdog_tailscale_install_result
+
+    - name: Install Tailscale package
+      ansible.builtin.package:
+        name: tailscale
+        state: present
+      when: cloud_watchdog_effective.tailscale_install_method == 'package'
+
+    - name: Enable and start tailscaled
+      ansible.builtin.systemd:
+        name: "{{ cloud_watchdog_effective.tailscaled_service_name }}"
+        enabled: true
+        state: started
+
+    - name: Check existing tailnet connection
+      ansible.builtin.command:
+        cmd: "{{ cloud_watchdog_effective.tailscale_binary }} status --json"
+      register: cloud_watchdog_tailscale_status_result
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Parse tailscale status
+      ansible.builtin.set_fact:
+        cloud_watchdog_tailscale_status: "{{ cloud_watchdog_tailscale_status_result.stdout | from_json }}"
+
+    - name: Bring the cloud host onto the tailnet
+      ansible.builtin.shell:
+        cmd: >-
+          {{ cloud_watchdog_effective.tailscale_binary }}
+          up
+          --login-server={{ cloud_watchdog_effective.login_server }}
+          --auth-key="$TS_AUTH_KEY"
+          --hostname={{ cloud_watchdog_effective.tailnet_node_name }}
+          --accept-dns=false
+        executable: /bin/sh
+      environment:
+        PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        TS_AUTH_KEY: "{{ cloud_watchdog_effective.auth_key }}"
+      when: cloud_watchdog_tailscale_status.BackendState != 'Running'
+      register: cloud_watchdog_tailscale_up_result
+      changed_when: true
+      failed_when: cloud_watchdog_tailscale_up_result.rc != 0
+      # no_log: true
+      tags: login
+
+    - name: Template cloud watchdog script
+      ansible.builtin.template:
+        src: watchdog.sh.j2
+        dest: "{{ cloud_watchdog_effective.state_dir }}/watchdog.sh"
+        mode: '0755'
+      register: cloud_watchdog_script_result
+
+    - name: Template cloud watchdog systemd unit
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ cloud_watchdog_effective.service_name }}.service"
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Cloud watchdog relay
+          After=network-online.target {{ cloud_watchdog_effective.tailscaled_service_name }}.service
+          Wants=network-online.target {{ cloud_watchdog_effective.tailscaled_service_name }}.service
+
+          [Service]
+          Type=simple
+          User={{ cloud_watchdog_effective.service_user }}
+          Group={{ cloud_watchdog_effective.service_user }}
+          ExecStart={{ cloud_watchdog_effective.state_dir }}/watchdog.sh
+          Restart=always
+          RestartSec=10
+
+          [Install]
+          WantedBy=multi-user.target
+      register: cloud_watchdog_unit_result
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: cloud_watchdog_script_result.changed or cloud_watchdog_unit_result.changed
+
+    - name: Enable and start cloud watchdog service
+      ansible.builtin.systemd:
+        name: "{{ cloud_watchdog_effective.service_name }}"
+        enabled: true
+        state: started
+
+- name: Stop cloud watchdog
+  when: not item.value.enabled
+  block:
+    - name: Merge cloud watchdog defaults with service config
+      ansible.builtin.set_fact:
+        cloud_watchdog_effective: "{{ cloud_watchdog_defaults | combine(item.value, recursive=True) }}"
+
+    - name: Stop cloud watchdog service
+      ansible.builtin.systemd:
+        name: "{{ cloud_watchdog_effective.service_name }}"
+        state: stopped
+        enabled: false
+      failed_when: false

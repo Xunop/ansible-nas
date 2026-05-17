@@ -1,0 +1,19 @@
+cloud_watchdog_defaults:
+  enabled: false
+  service_name: "cloud-watchdog"
+  service_user: "root"
+  state_dir: "/var/lib/cloud-watchdog"
+  heartbeat_interval_seconds: 60
+  tailscale_install_method: "script"
+  tailscale_install_script_url: "https://tailscale.com/install.sh"
+  tailscale_binary: "/usr/bin/tailscale"
+  tailscaled_service_name: "tailscaled"
+  login_server: "{{ vault_tailscale_login_server | default('') }}"
+  auth_key: "{{ vault_tailscale_auth_key | default('') }}"
+  tailnet_node_name: "{{ inventory_hostname }}"
+  nas_health_url: "{{ vault_tailscale_nas_url | default('') }}"
+  ntfy_url: "{{ vault_ntfy_url | default('') }}"
+  ntfy_topic: "{{ vault_ntfy_topic | default('nas-alerts') }}"
+  dashy_section: "Monitoring"
+  description: "Cloud outage relay"
+  icon: "mdi-cloud-alert"

@@ -1,0 +1,71 @@
+---
+- name: Start Telegraf
+  when: item.value.enabled
+  block:
+    - name: Set InfluxDB token file path
+      ansible.builtin.set_fact:
+        monitoring_influxdb_token_file: "{{ services.influxdb.config_dir }}/secrets/influxdb-admin-token"
+
+    - name: Bootstrap InfluxDB token
+      ansible.builtin.include_tasks: ../../influxdb/tasks/token.yml
+
+    - name: Merge Telegraf role defaults with service config
+      ansible.builtin.set_fact:
+        telegraf_effective: "{{ telegraf | combine(item.value, recursive=True) }}"
+
+    - name: Validate Telegraf configuration
+      ansible.builtin.assert:
+        that:
+          - vault_influxdb_org is defined
+          - vault_influxdb_bucket is defined
+        fail_msg: "Telegraf requires InfluxDB monitoring secrets."
+
+    # - name: Ensure Telegraf package is installed
+    #   ansible.builtin.pacman:
+    #     name: "{{ telegraf_effective.package_name }}"
+    #     state: present
+    #     update_cache: true
+
+    - name: Ensure Telegraf config directory exists
+      ansible.builtin.file:
+        path: "{{ telegraf_effective.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Ensure Telegraf config directory exists(/etc/telegraf/telegraf.d)
+      ansible.builtin.file:
+        path: "/etc/telegraf/telegraf.d"
+        state: directory
+        mode: '0755'
+
+    - name: Ensure Telegraf user can read Docker socket
+      ansible.builtin.user:
+        name: "{{ telegraf_effective.system_user }}"
+        groups: "{{ telegraf_effective.docker_group }}"
+        append: true
+
+    - name: Template Telegraf config
+      ansible.builtin.template:
+        src: telegraf.conf.j2
+        dest: "{{ telegraf_effective.config_file }}"
+        mode: '0644'
+      notify: Restart Telegraf
+
+    - name: Enable and start the Telegraf service
+      ansible.builtin.systemd:
+        name: "{{ telegraf_effective.service_name }}"
+        enabled: true
+        state: started
+
+- name: Stop Telegraf
+  when: not item.value.enabled
+  block:
+    - name: Merge Telegraf role defaults with service config
+      ansible.builtin.set_fact:
+        telegraf_effective: "{{ telegraf | combine(item.value, recursive=True) }}"
+
+    - name: Stop Telegraf
+      ansible.builtin.systemd:
+        name: "{{ telegraf_effective.service_name }}"
+        enabled: false
+        state: stopped

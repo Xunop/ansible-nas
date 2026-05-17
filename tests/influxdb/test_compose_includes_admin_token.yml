@@ -1,0 +1,79 @@
+---
+- name: Test InfluxDB compose includes admin token
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    container_base_dir: "/tmp/container"
+    traefik_proxy_network_name: "proxy"
+    base_domain: "example.com"
+    vault_influxdb_username: "monitoring"
+    vault_influxdb_password: "secret"
+    vault_influxdb_org: "nas"
+    vault_influxdb_bucket: "nas"
+    vault_influxdb_token: "fixed-token"
+    services:
+      influxdb:
+        config_dir: "/tmp/container/influxdb"
+    influxdb:
+      enabled: false
+      hostname: "influxdb"
+      config_dir: "{{ container_base_dir }}/influxdb"
+      image: "influxdb:2.7"
+      container_name: "influxdb"
+      port: 8086
+      restart_policy: "always"
+      volumes:
+        - { path: "{{ services.influxdb.config_dir }}/data", dest: "/var/lib/influxdb2" }
+      environment:
+        - "DOCKER_INFLUXDB_INIT_MODE=setup"
+        - "DOCKER_INFLUXDB_INIT_USERNAME={{ vault_influxdb_username }}"
+        - "DOCKER_INFLUXDB_INIT_PASSWORD={{ vault_influxdb_password }}"
+        - "DOCKER_INFLUXDB_INIT_ORG={{ vault_influxdb_org }}"
+        - "DOCKER_INFLUXDB_INIT_BUCKET={{ vault_influxdb_bucket }}"
+        - "DOCKER_INFLUXDB_INIT_ADMIN_TOKEN={{ vault_influxdb_token }}"
+        - "DOCKER_INFLUXDB_INIT_RETENTION=168h"
+    item:
+      value:
+        enabled: true
+        hostname: "influxdb"
+        config_dir: "/tmp/container/influxdb"
+        image: "influxdb:2.7"
+        container_name: "influxdb"
+        port: 8086
+        restart_policy: "always"
+        volumes:
+          - { path: "/tmp/container/influxdb/data", dest: "/var/lib/influxdb2" }
+        environment:
+          - "DOCKER_INFLUXDB_INIT_MODE=setup"
+          - "DOCKER_INFLUXDB_INIT_USERNAME=monitoring"
+          - "DOCKER_INFLUXDB_INIT_PASSWORD=secret"
+          - "DOCKER_INFLUXDB_INIT_ORG=nas"
+          - "DOCKER_INFLUXDB_INIT_BUCKET=nas"
+          - "DOCKER_INFLUXDB_INIT_RETENTION=168h"
+
+  tasks:
+    - name: Merge InfluxDB defaults with service config
+      ansible.builtin.set_fact:
+        influxdb_effective: "{{ influxdb | combine(item.value, recursive=True) }}"
+
+    - name: Build effective InfluxDB environment
+      ansible.builtin.set_fact:
+        influxdb_effective_environment: "{{ influxdb_effective.environment + ['DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=' ~ vault_influxdb_token] }}"
+
+    - name: Render InfluxDB docker-compose
+      ansible.builtin.template:
+        src: ../../roles/influxdb/templates/docker-compose.yml.j2
+        dest: ./influxdb-compose.yml
+        mode: '0644'
+
+    - name: Read rendered compose
+      ansible.builtin.slurp:
+        src: ./influxdb-compose.yml
+      register: influxdb_compose
+
+    - name: Verify admin token is included
+      ansible.builtin.assert:
+        that:
+          - "'DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=fixed-token' in (influxdb_compose.content | b64decode)"

@@ -15,6 +15,10 @@ nas-server ansible_host=192.168.1.195 ansible_user=nas
 # The linux group include nas group
 [linux:children]
 nas
+cloud
 
 [openwrt]
 router ansible_host=192.168.1.1 ansible_user=root
+
+[cloud]
+alixun ansible_host=139.224.191.176 ansible_user=alixun

@@ -1,0 +1,15 @@
+[Unit]
+Description=NAS healthz endpoint
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ nas_healthz.service_user }}
+Group={{ nas_healthz.service_user }}
+ExecStart={{ nas_healthz.state_dir }}/healthz.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

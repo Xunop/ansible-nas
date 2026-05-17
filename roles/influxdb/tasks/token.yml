@@ -1,0 +1,43 @@
+---
+- name: Ensure InfluxDB token directory exists
+  ansible.builtin.file:
+    path: "{{ monitoring_influxdb_token_file | dirname }}"
+    state: directory
+    mode: '0750'
+
+- name: Check whether InfluxDB token file already exists
+  ansible.builtin.stat:
+    path: "{{ monitoring_influxdb_token_file }}"
+  register: influxdb_token_file_stat
+
+- name: Read existing InfluxDB admin token
+  ansible.builtin.slurp:
+    src: "{{ monitoring_influxdb_token_file }}"
+  register: influxdb_existing_token_file
+  when:
+    - vault_influxdb_token is not defined
+    - influxdb_token_file_stat.stat.exists
+  no_log: true
+
+- name: Resolve InfluxDB admin token
+  ansible.builtin.set_fact:
+    vault_influxdb_token: >-
+      {{
+        vault_influxdb_token
+        | default(
+            (
+              influxdb_existing_token_file.content | b64decode | trim
+              if (influxdb_existing_token_file is defined and influxdb_existing_token_file.content is defined)
+              else lookup('ansible.builtin.password', '/dev/null length=48 chars=ascii_letters,digits')
+            ),
+            true
+          )
+      }}
+  no_log: true
+
+- name: Persist InfluxDB admin token
+  ansible.builtin.copy:
+    dest: "{{ monitoring_influxdb_token_file }}"
+    content: "{{ vault_influxdb_token }}\n"
+    mode: '0600'
+  no_log: true

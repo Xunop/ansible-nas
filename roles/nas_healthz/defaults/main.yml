@@ -1,0 +1,8 @@
+nas_healthz:
+  enabled: true
+  service_name: "nas-healthz"
+  service_user: "root"
+  state_dir: "/var/lib/nas-healthz"
+  bind_address: "0.0.0.0"
+  bind_port: 8088
+  health_path: "/healthz"

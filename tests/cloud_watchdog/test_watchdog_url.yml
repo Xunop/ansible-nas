@@ -1,0 +1,37 @@
+---
+- name: Test cloud watchdog NAS URL rendering
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    cloud_watchdog_defaults:
+      nas_health_url: ""
+      ntfy_url: "http://1.2.3.4:54769"
+      ntfy_topic: "nas-alerts"
+      heartbeat_interval_seconds: 60
+    item:
+      value:
+        nas_health_url: "100.64.0.10:8088/healthz"
+
+  tasks:
+    - name: Merge cloud watchdog config
+      ansible.builtin.set_fact:
+        cloud_watchdog_effective: "{{ cloud_watchdog_defaults | combine(item.value, recursive=True) }}"
+
+    - name: Render watchdog script
+      ansible.builtin.template:
+        src: ../../roles/cloud_watchdog/templates/watchdog.sh.j2
+        dest: ./watchdog.sh
+        mode: '0755'
+
+    - name: Read rendered watchdog script
+      ansible.builtin.slurp:
+        src: ./watchdog.sh
+      register: watchdog_script
+
+    - name: Verify NAS URL includes scheme
+      ansible.builtin.assert:
+        that:
+          - "'NAS_HEALTH_URL=\"100.64.0.10:8088/healthz\"' in (watchdog_script.content | b64decode)"
+          - "'NAS_HEALTH_URL=\"http://$NAS_HEALTH_URL\"' in (watchdog_script.content | b64decode)"

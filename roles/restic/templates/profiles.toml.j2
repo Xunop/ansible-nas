@@ -29,6 +29,7 @@ cleanup-cache = true
   [{{ profile.name }}.backup]
     # Backup schedule (cron syntax).
     schedule = "{{ profile.schedule }}"
+    run-after = "date +%s > /cache/{{ profile.name }}.last_success_epoch"
 
     # List of directories to back up for this profile.
     source = [

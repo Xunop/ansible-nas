@@ -1,0 +1,19 @@
+telegraf:
+  enabled: false
+  service_name: "telegraf"
+  system_user: "telegraf"
+  package_name: "telegraf"
+  config_dir: "/etc/telegraf"
+  config_file: "/etc/telegraf/telegraf.conf"
+  docker_group: "docker"
+  influxdb_url: "{{ vault_influxdb_url | default('http://127.0.0.1:8086') }}"
+  nas_healthz_url: "http://127.0.0.1:8088/healthz"
+  immich_url: "http://127.0.0.1:8098/server-info/ping"
+  restic_cache_dir: "{{ resticprofile_config.cache_dir | default('/var/lib/resticprofile/cache') }}"
+  zpool_name: "{{ zfs_pool_name | default('storage') }}"
+  docker_socket: "/var/run/docker.sock"
+  docker_timeout: "15s"
+  docker_container_name_exclude: []
+  dashy_section: "Monitoring"
+  description: "Host and service metrics collector"
+  icon: "mdi-chart-line"

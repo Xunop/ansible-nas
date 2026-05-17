@@ -1,0 +1,12 @@
+services:
+  ntfy:
+    image: "binwiederhier/ntfy:v2.11.0"
+    container_name: "ntfy"
+    restart: always
+    command: ["serve"]
+    volumes:
+      - "/tmp/ntfy-cache:/var/cache/ntfy"
+    environment:
+      - "TZ=Asia/Shanghai"
+    ports:
+      - "54769:80"

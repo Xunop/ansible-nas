@@ -1,0 +1,32 @@
+---
+- name: Start NAS healthz service
+  when: nas_healthz.enabled
+  block:
+    - name: Ensure NAS healthz state directory exists
+      ansible.builtin.file:
+        path: "{{ nas_healthz.state_dir }}"
+        state: directory
+        owner: "{{ nas_healthz.service_user }}"
+        group: "{{ nas_healthz.service_user }}"
+        mode: '0755'
+
+    - name: Template NAS healthz script
+      ansible.builtin.template:
+        src: healthz.sh.j2
+        dest: "{{ nas_healthz.state_dir }}/healthz.sh"
+        owner: "{{ nas_healthz.service_user }}"
+        group: "{{ nas_healthz.service_user }}"
+        mode: '0755'
+
+    - name: Template NAS healthz systemd unit
+      ansible.builtin.template:
+        src: nas-healthz.service.j2
+        dest: "/etc/systemd/system/{{ nas_healthz.service_name }}.service"
+        mode: '0644'
+      notify: Reload systemd daemon
+
+    - name: Enable and start NAS healthz service
+      ansible.builtin.systemd:
+        name: "{{ nas_healthz.service_name }}"
+        enabled: true
+        state: started

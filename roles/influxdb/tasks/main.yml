@@ -1,0 +1,67 @@
+---
+- name: Start InfluxDB
+  when: item.value.enabled
+  block:
+    - name: Merge InfluxDB defaults with service config
+      ansible.builtin.set_fact:
+        influxdb_effective: "{{ influxdb | combine(item.value, recursive=True) }}"
+
+    - name: Set InfluxDB token file path
+      ansible.builtin.set_fact:
+        monitoring_influxdb_token_file: "{{ influxdb_effective.config_dir }}/secrets/influxdb-admin-token"
+
+    - name: Bootstrap InfluxDB token
+      ansible.builtin.include_tasks: token.yml
+
+    - name: Build effective InfluxDB environment
+      ansible.builtin.set_fact:
+        influxdb_effective_environment: >-
+          {{
+            (
+              influxdb_effective.environment | default([])
+              | reject('match', '^DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=')
+              | list
+            )
+            + ['DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=' ~ vault_influxdb_token]
+          }}
+
+    - name: Validate InfluxDB configuration
+      ansible.builtin.assert:
+        that:
+          - vault_influxdb_username is defined
+          - vault_influxdb_password is defined
+          - vault_influxdb_org is defined
+          - vault_influxdb_bucket is defined
+        fail_msg: "InfluxDB requires vault_influxdb_* monitoring secrets."
+
+    - name: Ensure InfluxDB config directory exists
+      ansible.builtin.file:
+        path: "{{ influxdb_effective.config_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Template InfluxDB docker-compose.yml
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ influxdb_effective.config_dir }}/docker-compose.yml"
+        mode: '0644'
+      register: influxdb_compose_result
+
+    - name: Start the InfluxDB service
+      community.docker.docker_compose_v2:
+        project_src: "{{ influxdb_effective.config_dir }}"
+        state: present
+        pull: missing
+        recreate: "{{ 'always' if influxdb_compose_result.changed else 'auto' }}"
+
+- name: Stop InfluxDB
+  when: not item.value.enabled
+  block:
+    - name: Merge InfluxDB defaults with service config
+      ansible.builtin.set_fact:
+        influxdb_effective: "{{ influxdb | combine(item.value, recursive=True) }}"
+
+    - name: Stop InfluxDB
+      community.docker.docker_compose_v2:
+        project_src: "{{ influxdb_effective.config_dir }}"
+        state: absent

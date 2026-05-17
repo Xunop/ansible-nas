@@ -1,5 +1,4 @@
 # This file contains patterns to exclude from all backups.
-#jinja2: lstrip_blocks: True
 
 # Ignore log files
 *.log
@@ -13,5 +12,3 @@
 **/node_modules/
 **/target/
 **/.cache/
-
-./storage/container/resticprofile/cache

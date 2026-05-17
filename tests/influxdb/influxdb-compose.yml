@@ -1,0 +1,27 @@
+services:
+  influxdb:
+    image: "influxdb:2.7"
+    container_name: "influxdb"
+    restart: always
+    volumes:
+      - "/tmp/container/influxdb/data:/var/lib/influxdb2"
+    environment:
+      - "DOCKER_INFLUXDB_INIT_MODE=setup"
+      - "DOCKER_INFLUXDB_INIT_USERNAME=monitoring"
+      - "DOCKER_INFLUXDB_INIT_PASSWORD=secret"
+      - "DOCKER_INFLUXDB_INIT_ORG=nas"
+      - "DOCKER_INFLUXDB_INIT_BUCKET=nas"
+      - "DOCKER_INFLUXDB_INIT_RETENTION=168h"
+      - "DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=fixed-token"
+    networks:
+      - "proxy"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.influxdb.rule=Host(`influxdb.example.com`)"
+      - "traefik.http.routers.influxdb.entrypoints=websecure"
+      - "traefik.http.routers.influxdb.tls.certresolver=letsencrypt"
+      - "traefik.http.services.influxdb.loadbalancer.server.port=8086"
+
+networks:
+  proxy:
+    external: true

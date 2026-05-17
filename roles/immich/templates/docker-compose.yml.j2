@@ -18,6 +18,12 @@ services:
       - redis
       - database
     restart: {{ services.immich.restart_policy }}
+    {% if services.immich.ports is defined and services.immich.ports | length > 0 %}
+    ports:
+      {% for port in services.immich.ports %}
+      - "{{ port }}"
+      {% endfor %}
+    {% endif %}
     healthcheck:
       disable: false
     networks:

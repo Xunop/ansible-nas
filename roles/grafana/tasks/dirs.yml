@@ -1,0 +1,14 @@
+---
+- name: Detect effective UID
+  ansible.builtin.command:
+    cmd: id -u
+  register: grafana_effective_uid
+  changed_when: false
+
+- name: Ensure Grafana data directory exists
+  ansible.builtin.file:
+    path: "{{ item.value.config_dir }}/data"
+    state: directory
+    owner: "{{ '472' if grafana_effective_uid.stdout == '0' else omit }}"
+    group: "{{ '472' if grafana_effective_uid.stdout == '0' else omit }}"
+    mode: '0755'

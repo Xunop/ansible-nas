@@ -1,0 +1,21 @@
+grafana:
+  enabled: false
+  hostname: "grafana"
+  config_dir: "{{ container_base_dir }}/grafana"
+  provisioning_dir: "{{ container_base_dir }}/grafana/provisioning"
+  image: "grafana/grafana-oss:11.1.0"
+  container_name: "grafana"
+  port: 3000
+  restart_policy: "always"
+  volumes:
+    - { path: "{{ services.grafana.config_dir }}/data", dest: "/var/lib/grafana" }
+    - { path: "{{ services.grafana.config_dir }}/provisioning", dest: "/etc/grafana/provisioning" }
+    - { path: "{{ services.grafana.config_dir }}/dashboards", dest: "/var/lib/grafana/dashboards" }
+  environment:
+    - "GF_SECURITY_ADMIN_USER={{ vault_grafana_admin_user | default('admin') }}"
+    - "GF_SECURITY_ADMIN_PASSWORD={{ vault_grafana_admin_password | default('admin-change-me') }}"
+    - "GF_USERS_ALLOW_SIGN_UP=false"
+    - "GF_PATHS_PROVISIONING=/etc/grafana/provisioning"
+  dashy_section: "Monitoring"
+  description: "Monitoring dashboards"
+  icon: "mdi-monitor-dashboard"

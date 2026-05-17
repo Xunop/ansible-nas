@@ -1,0 +1,335 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: nas
+    folder: NAS
+    interval: 1m
+    rules:
+      - uid: nas-cpu-high
+        title: NAS CPU High
+        condition: C
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        data:
+          - refId: A
+            queryType: ""
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: influxdb
+            model:
+              query: 'from(bucket: "{{ vault_influxdb_bucket | default("nas") }}") |> range(start: -5m) |> filter(fn: (r) => r._measurement == "cpu" and r.cpu == "cpu-total" and r._field == "usage_user") |> mean()'
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [80]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+        annotations:
+          summary: "NAS CPU above 80%"
+          description: "CPU usage has been above 80% for 5 minutes."
+        labels:
+          severity: warning
+
+      - uid: nas-memory-high
+        title: NAS Memory High
+        condition: C
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        data:
+          - refId: A
+            queryType: ""
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: influxdb
+            model:
+              query: 'from(bucket: "{{ vault_influxdb_bucket | default("nas") }}") |> range(start: -5m) |> filter(fn: (r) => r._measurement == "mem" and r._field == "used_percent") |> mean()'
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [90]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+        annotations:
+          summary: "NAS memory above 90%"
+          description: "Memory usage has been above 90% for 5 minutes."
+        labels:
+          severity: warning
+
+      - uid: nas-root-disk-high
+        title: NAS Root Disk High
+        condition: C
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        data:
+          - refId: A
+            queryType: ""
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: influxdb
+            model:
+              query: 'from(bucket: "{{ vault_influxdb_bucket | default("nas") }}") |> range(start: -5m) |> filter(fn: (r) => r._measurement == "disk" and r.path == "/" and r._field == "used_percent") |> mean()'
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [85]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+        annotations:
+          summary: "NAS root filesystem above 85%"
+          description: "Root filesystem usage has been above 85% for 5 minutes."
+        labels:
+          severity: warning
+
+      - uid: nas-healthz-down
+        title: NAS Healthz Down
+        condition: C
+        noDataState: Alerting
+        execErrState: Error
+        for: 2m
+        data:
+          - refId: A
+            queryType: ""
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: influxdb
+            model:
+              query: 'from(bucket: "{{ vault_influxdb_bucket | default("nas") }}") |> range(start: -5m) |> filter(fn: (r) => r._measurement == "service_http_response" and r._field == "http_response_code") |> last()'
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [299]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+        annotations:
+          summary: "NAS health endpoint failed"
+          description: "NAS health endpoint did not return HTTP 2xx in the last 5 minutes."
+        labels:
+          severity: critical
+
+      - uid: nas-zpool-degraded
+        title: NAS ZPool Degraded
+        condition: C
+        noDataState: Alerting
+        execErrState: Error
+        for: 2m
+        data:
+          - refId: A
+            queryType: ""
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: influxdb
+            model:
+              query: 'from(bucket: "{{ vault_influxdb_bucket | default("nas") }}") |> range(start: -5m) |> filter(fn: (r) => r._measurement == "zpool_health" and r._field == "value") |> last()'
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+        annotations:
+          summary: "ZFS pool health degraded"
+          description: "ZFS pool is not ONLINE."
+        labels:
+          severity: critical
+
+      - uid: nas-docker-container-count-low
+        title: NAS Docker Container Count Low
+        condition: C
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        data:
+          - refId: A
+            queryType: ""
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: influxdb
+            model:
+              query: 'from(bucket: "{{ vault_influxdb_bucket | default("nas") }}") |> range(start: -5m) |> filter(fn: (r) => r._measurement == "docker" and r._field == "n_containers_running") |> last()'
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [3]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+        annotations:
+          summary: "Running container count too low"
+          description: "Docker reports fewer than 3 running containers for 5 minutes."
+        labels:
+          severity: warning
+
+      - uid: nas-backup-photos-stale
+        title: NAS Photos Backup Stale
+        condition: C
+        noDataState: Alerting
+        execErrState: Error
+        for: 5m
+        data:
+          - refId: A
+            queryType: ""
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: influxdb
+            model:
+              query: 'from(bucket: "{{ vault_influxdb_bucket | default("nas") }}") |> range(start: -7d) |> filter(fn: (r) => r._measurement == "restic_backup_age_seconds" and r._field == "value") |> last()'
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [172800]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+        annotations:
+          summary: "Photos backup stale"
+          description: "Photos backup has not completed successfully in the last 48 hours."
+        labels:
+          severity: warning
+
+      - uid: nas-immich-down
+        title: NAS Immich Down
+        condition: C
+        noDataState: Alerting
+        execErrState: Error
+        for: 2m
+        data:
+          - refId: A
+            queryType: ""
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: influxdb
+            model:
+              query: 'from(bucket: "{{ vault_influxdb_bucket | default("nas") }}") |> range(start: -5m) |> filter(fn: (r) => r._measurement == "immich_http_response" and r._field == "http_response_code") |> last()'
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [299]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+        annotations:
+          summary: "Immich API probe failed"
+          description: "Immich local API probe did not return HTTP 2xx for 2 minutes."
+        labels:
+          severity: critical

@@ -13,6 +13,12 @@ services:
       {% for e in item.value.environment %}
       - "{{ e }}"
       {% endfor %}
+    {% if item.value.ports is defined and item.value.ports | length > 0 %}
+    ports:
+      {% for port in item.value.ports %}
+      - "{{ port }}"
+      {% endfor %}
+    {% else %}
     networks:
       - "{{ traefik_proxy_network_name }}"
     labels:
@@ -25,7 +31,4 @@ services:
       - "traefik.http.services.ntfy.loadbalancer.healthcheck.path={{ item.value.healthcheck.path | default('/v1/health') }}"
       - "traefik.http.services.ntfy.loadbalancer.healthcheck.interval={{ item.value.healthcheck.interval | default('30s') }}"
       {% endif %}
-
-networks:
-  {{ traefik_proxy_network_name }}:
-    external: true
+    {% endif %}

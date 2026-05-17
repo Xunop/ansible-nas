@@ -1,0 +1,128 @@
+{
+  "uid": "nas-status",
+  "title": "NAS Status",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "CPU Usage",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"{{ vault_influxdb_bucket | default('nas') }}\") |> range(start: -7d) |> filter(fn: (r) => r._measurement == \"cpu\" and r._field == \"usage_user\")"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory Used",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"{{ vault_influxdb_bucket | default('nas') }}\") |> range(start: -7d) |> filter(fn: (r) => r._measurement == \"mem\" and r._field == \"used_percent\")"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Root Disk Used",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"{{ vault_influxdb_bucket | default('nas') }}\") |> range(start: -7d) |> filter(fn: (r) => r._measurement == \"disk\" and r._field == \"used_percent\" and r.path == \"/\")"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Docker Containers",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"{{ vault_influxdb_bucket | default('nas') }}\") |> range(start: -7d) |> filter(fn: (r) => r._measurement == \"docker\" and r._field == \"n_containers\")"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Network RX",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "Bps" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"{{ vault_influxdb_bucket | default('nas') }}\") |> range(start: -7d) |> filter(fn: (r) => r._measurement == \"net\" and r._field == \"bytes_recv\") |> derivative(unit: 1s, nonNegative: true)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Network TX",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "Bps" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"{{ vault_influxdb_bucket | default('nas') }}\") |> range(start: -7d) |> filter(fn: (r) => r._measurement == \"net\" and r._field == \"bytes_sent\") |> derivative(unit: 1s, nonNegative: true)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "ZFS Pool Health",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "ONLINE" } } },
+            { "type": "value", "options": { "1": { "text": "DEGRADED" } } },
+            { "type": "value", "options": { "2": { "text": "FAULTED" } } },
+            { "type": "value", "options": { "3": { "text": "UNKNOWN" } } }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"{{ vault_influxdb_bucket | default('nas') }}\") |> range(start: -7d) |> filter(fn: (r) => r._measurement == \"zpool_health\" and r._field == \"value\")"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Backup Age",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "influxdb", "uid": "influxdb" },
+          "query": "from(bucket: \"{{ vault_influxdb_bucket | default('nas') }}\") |> range(start: -7d) |> filter(fn: (r) => r._measurement == \"restic_backup_age_seconds\" and r._field == \"value\")"
+        }
+      ]
+    }
+  ]
+}

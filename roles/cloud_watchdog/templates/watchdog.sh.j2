@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+NAS_HEALTH_URL="{{ cloud_watchdog_effective.nas_health_url }}"
+case "$NAS_HEALTH_URL" in
+  http://*|https://*) ;;
+  *) NAS_HEALTH_URL="http://$NAS_HEALTH_URL" ;;
+esac
+
+while true; do
+  if curl -fsS "$NAS_HEALTH_URL" >/dev/null; then
+    :
+  else
+    curl -fsS -X POST -d "NAS unreachable" "{{ cloud_watchdog_effective.ntfy_url }}/{{ cloud_watchdog_effective.ntfy_topic }}" || true
+  fi
+  sleep "{{ cloud_watchdog_effective.heartbeat_interval_seconds }}"
+done

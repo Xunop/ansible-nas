@@ -1,0 +1,26 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: ntfy
+    receivers:
+      - uid: ntfy-webhook
+        type: webhook
+        settings:
+          url: "https://ntfy.example.com/nas-alerts?tpl=1&t=%5BGrafana%5D%20%7B%7B%20len%20.alerts%20%7D%7D%20alerts%3A%20%7B%7B%20.status%20%7D%7D&m=%7B%7B%20range%20.alerts%20%7D%7D%5B%7B%7B%20.labels.severity%20%7D%7D%5D%20%7B%7B%20.labels.alertname%20%7D%7D%3A%20%7B%7B%20.annotations.summary%20%7D%7D%0A%7B%7B%20end%20%7D%7D"
+          httpMethod: POST
+          title: >-
+            [Grafana] {{ len .Alerts.Firing }} firing{{ if gt (len .Alerts.Resolved) 0 }}, {{ len .Alerts.Resolved }} resolved{{ end }}
+          message: |-
+            {{- if gt (len .Alerts.Firing) 0 }}
+            Firing:
+            {{- range .Alerts.Firing }}
+            - [{{ .Labels.severity }}] {{ .Labels.alertname }}: {{ .Annotations.summary }}
+            {{- end }}
+            {{- end }}
+            {{- if gt (len .Alerts.Resolved) 0 }}
+            Resolved:
+            {{- range .Alerts.Resolved }}
+            - [{{ .Labels.severity }}] {{ .Labels.alertname }}: {{ .Annotations.summary }}
+            {{- end }}
+            {{- end }}

@@ -1,0 +1,28 @@
+---
+- name: Test Grafana ntfy contact point URL
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    vault_ntfy_url: "https://ntfy.example.com"
+    vault_ntfy_topic: "nas-alerts"
+
+  tasks:
+    - name: Render Grafana contact points
+      ansible.builtin.template:
+        src: ../../roles/grafana/templates/provisioning/alerting/contact-points.yml.j2
+        dest: ./contact-points-rendered.yml
+        mode: '0644'
+
+    - name: Read rendered contact points
+      ansible.builtin.slurp:
+        src: ./contact-points-rendered.yml
+      register: grafana_contact_points
+
+    - name: Verify ntfy grafana template is enabled
+      ansible.builtin.assert:
+        that:
+          - "'https://ntfy.example.com/nas-alerts?tpl=1' in (grafana_contact_points.content | b64decode)"
+          - "'&t=' in (grafana_contact_points.content | b64decode)"
+          - "'&m=' in (grafana_contact_points.content | b64decode)"

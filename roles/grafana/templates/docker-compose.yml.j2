@@ -1,0 +1,26 @@
+#jinja2: lstrip_blocks: True
+services:
+  grafana:
+    image: "{{ item.value.image }}"
+    container_name: "{{ item.value.container_name }}"
+    restart: {{ item.value.restart_policy | default("unless-stopped") }}
+    volumes:
+      {% for v in item.value.volumes %}
+      - "{{ v.path }}:{{ v.dest }}{% if v.options is defined %}:{{ v.options }}{% endif %}"
+      {% endfor %}
+    environment:
+      {% for e in item.value.environment %}
+      - "{{ e }}"
+      {% endfor %}
+    networks:
+      - "{{ traefik_proxy_network_name }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grafana.rule=Host(`{{ item.value.hostname }}.{{ base_domain }}`)"
+      - "traefik.http.routers.grafana.entrypoints=websecure"
+      - "traefik.http.routers.grafana.tls.certresolver=letsencrypt"
+      - "traefik.http.services.grafana.loadbalancer.server.port={{ item.value.port }}"
+
+networks:
+  {{ traefik_proxy_network_name }}:
+    external: true
